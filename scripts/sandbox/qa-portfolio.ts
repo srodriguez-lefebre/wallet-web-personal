@@ -84,9 +84,9 @@ export async function addQaPortfolio(pg: PGlite, bank: string, category: string)
       [income ? "income" : "expense", value, bank, cat, title, income ? at(0, 1) : today(day)],
     );
   }
-  // A closed statement with a future deadline for early payment, void and restore.
+  // The app was closed when this cycle ended. The first Overview must see it
+  // before visiting Cards, with time left to pay, void and restore.
   const earlyCard = randomUUID();
-  const earlyStatement = randomUUID();
   const daysFromToday = (days: number) => new Date(now.getTime() + days * 86400000).toISOString();
   const closingDay = new Date(daysFromToday(-3)).getUTCDate();
   const dueDay = new Date(daysFromToday(6)).getUTCDate();
@@ -95,12 +95,8 @@ export async function addQaPortfolio(pg: PGlite, bank: string, category: string)
     [earlyCard, closingDay, dueDay],
   );
   await pg.query(
-    "INSERT INTO credit_card_statements(id,credit_card_id,cycle_start,cycle_end,due_at,closed_at) VALUES($1,$2,$3,$4,$5,$4)",
-    [earlyStatement, earlyCard, daysFromToday(-33), daysFromToday(-3), daysFromToday(6)],
-  );
-  await pg.query(
-    "INSERT INTO credit_card_records(credit_card_id,statement_id,kind,amount,currency,amount_in_limit_currency,exchange_rate_to_limit_currency,category_id,counterparty_name,occurred_at) VALUES($1,$2,'purchase',250,'UYU',250,1,$3,'QA Early purchase',$4)",
-    [earlyCard, earlyStatement, category, daysFromToday(-11)],
+    "INSERT INTO credit_card_records(credit_card_id,kind,amount,currency,amount_in_limit_currency,exchange_rate_to_limit_currency,category_id,counterparty_name,occurred_at) VALUES($1,'purchase',250,'UYU',250,1,$2,'QA Early purchase',$3)",
+    [earlyCard, category, daysFromToday(-11)],
   );
   await pg.query(
     "INSERT INTO investments(name,type,amount_invested,current_value,currency,started_at) VALUES('Sample bond','fund',500,520,'USD',$1)",

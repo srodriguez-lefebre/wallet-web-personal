@@ -5,6 +5,7 @@ import { selectMerchantCorrections } from "../../shared/record-review.js";
 import { walletReferenceSchema } from "../../shared/reference-contract.js";
 import { recordReviewBaselineSchema } from "../../shared/schemas.js";
 import { namedBatch } from "./batch.js";
+import { catchUpClosedStatements } from "./cards/cycles.js";
 import { generateDueRecurringDebts } from "./debts.js";
 import { goalReservationBalancesQuery, mapGoalReservationBalance } from "./goals/ledger.js";
 import {
@@ -182,6 +183,7 @@ export async function bootstrapWalletReference(
   input: { recordsLimit: number; recordsCursor?: string | null; timeZone?: string },
   now = new Date(),
 ) {
+  await catchUpClosedStatements(db, now);
   const generatedDebts = await generateDueRecurringDebts(db, now);
   const recordsPage = await listRecords(db, {
     limit: input.recordsLimit,

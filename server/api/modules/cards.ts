@@ -36,7 +36,7 @@ export const cardsHandlers = {
     getCardActivity(ctx.db, params.id, query.offset, ctx.now, query.view),
   "cards.ledger": (ctx, { params }) => getCardLedger(ctx.db, params.id),
   "cards.refreshStatements": async (ctx) => {
-    await ensureCreditCardStatements(ctx.db);
+    await ensureCreditCardStatements(ctx.db, ctx.now);
     return { refreshed: true };
   },
   "cards.list": (ctx) => listCreditCards(ctx.db),

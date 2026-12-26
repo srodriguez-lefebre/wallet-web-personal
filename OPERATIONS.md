@@ -735,7 +735,11 @@ restauración; esa barrera y los reintentos de pagos sobreviven a la navegación
 
 El contrato también ofrece `GET /api/wallet/reference` y
 `POST /api/wallet/bootstrap-reference`: diccionarios sin movimientos y una primera
-página separada para sembrar la caché. Las rutas anteriores conservan su payload
+página separada para sembrar la caché. Al iniciar la aplicación, el POST comprueba
+si venció algún cierre mientras estaba cerrada. Solo sincroniza las tarjetas que
+tienen cierres pendientes, respetando sus reglas y zonas horarias. Así aparecen
+en Inicio y en las notificaciones antes de entrar en Cards. Los GET siguen siendo
+de solo lectura. Las rutas anteriores conservan su payload
 para pestañas existentes. Las opciones de Query y las políticas de invalidación
 están en `src/services/wallet-queries.ts` y `src/services/mutations.ts`. AppShell
 muestra carga, refresco y errores de lectura, con reintento de lectura. Las

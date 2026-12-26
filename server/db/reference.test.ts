@@ -4,6 +4,7 @@ import { neonConfig } from "@neondatabase/serverless";
 import { afterAll, beforeAll, expect, test } from "vitest";
 
 import { createPostgresTestDatabase } from "../../scripts/sandbox/postgres-test.js";
+import { getCardStatementAgenda } from "./cards/read-models.js";
 import { createDb } from "./client.js";
 import { bootstrapWallet, getWalletDataset } from "./dataset.js";
 import { bootstrapWalletReference, getWalletReference } from "./reference.js";
@@ -158,4 +159,40 @@ test("compact reference metadata keeps global merchant rules and debt counts bey
     await fixture.pool.query("DELETE FROM records WHERE id=ANY($1::uuid[])", [ids]);
     await fixture.pool.query("DELETE FROM debts WHERE id=$1", [debt]);
   }
+});
+
+test("opening the wallet catches up closed cycles once, using the issuer clock and leaving reads and open cycles untouched", async () => {
+  const id = randomUUID();
+  const now = new Date("2026-12-04T03:00:00Z");
+  const db = createDb();
+  await fixture.pool.query(
+    "INSERT INTO credit_cards(id,name,issuer,last_four,credit_limit,limit_currency,closing_day,due_day,billing_time_zone,color,icon) VALUES($1,'Start up','QA bank','0061',5000,'UYU',3,12,'America/Montevideo','blue','credit-card')",
+    [id],
+  );
+  await fixture.pool.query(
+    "INSERT INTO credit_card_records(credit_card_id,kind,amount,currency,amount_in_limit_currency,exchange_rate_to_limit_currency,category_id,counterparty_name,occurred_at) VALUES($1,'purchase',10,'UYU',10,1,$2,'Closed','2026-11-18T15:00Z'),($1,'purchase',12,'UYU',12,1,$2,'Still open','2026-12-04T03:00Z')",
+    [id, category],
+  );
+  const params = { recordsLimit: 1 };
+  const query = { timeZone: "America/Montevideo" };
+  const read = async () =>
+    (await getCardStatementAgenda(db, query, now)).filter((e) => e.card.id === id);
+  await bootstrapWalletReference(db, params, new Date("2026-12-04T02:59:00Z"));
+  await getWalletReference(db, query);
+  expect(await read()).toEqual([]);
+  await bootstrapWalletReference(db, params, now);
+  const first = await read();
+  expect(first).toMatchObject([
+    {
+      dueAmountInLimitCurrency: 10,
+      statement: { cycleEnd: "2026-12-04T02:59:59.999Z", billingTimeZone: "America/Montevideo" },
+    },
+  ]);
+  await bootstrapWalletReference(db, params, now);
+  expect(await read()).toEqual(first);
+  const links = await fixture.pool.query(
+    "SELECT statement_id FROM credit_card_records WHERE credit_card_id=$1 ORDER BY occurred_at",
+    [id],
+  );
+  expect(links.rows).toEqual([{ statement_id: first[0]!.statement.id }, { statement_id: null }]);
 });

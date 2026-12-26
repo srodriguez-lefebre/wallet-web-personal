@@ -33,15 +33,27 @@ export function cardCycle(card: CreditCard, occurredAt: Date) {
   return cycleOnDate(card, occurredAt);
 }
 
-export async function ensureCreditCardStatements(db: Db) {
+export async function ensureCreditCardStatements(db: Db, now = new Date()) {
   const cardRows = await db
     .select({ id: creditCards.id })
     .from(creditCards)
     .orderBy(creditCards.id);
+  await syncSelectedCards(db, cardRows, now);
+}
+
+/** The explicit session bootstrap also runs when no card has been opened.
+ * Check for missed closes first, so ordinary starts do not write or lock cards. */
+export async function catchUpClosedStatements(db: Db, now: Date) {
+  const cards = await db.execute<{ id: string }>(sql`${closedCycles(now)}
+    SELECT DISTINCT credit_card_id AS id FROM closed ORDER BY credit_card_id`);
+  await syncSelectedCards(db, cards.rows, now);
+}
+
+async function syncSelectedCards(db: Db, cardRows: { id: string }[], now: Date) {
   if (!cardRows.length) return;
   await db.batch([
     ...cardRows.map((card) => lockCreditCard(db, card.id)),
-    ...cardRows.flatMap((card) => cardStatementSyncQueries(db, card.id)),
+    ...cardRows.flatMap((card) => cardStatementSyncQueries(db, card.id, now)),
   ] as unknown as Parameters<Db["batch"]>[0]);
 }
 
@@ -54,8 +66,8 @@ export async function listCreditCardStatements(db: Db, creditCardId: string) {
   return rows.map(mapCreditCardStatement);
 }
 
-/** Derived statement writes run after the financial write, inside its locked batch. */
-export function cardStatementSyncQueries(db: Db, creditCardId: string, now = new Date()) {
+/** Discovery and the locked update must use the same frozen terms and cutoff. */
+function closedCycles(now: Date, creditCardId?: string) {
   const monthEnd = (month: ReturnType<typeof sql>, day: ReturnType<typeof sql>) => sql`(
     ${month} + (least(${day}::int, extract(day from ${month} + interval '1 month' - interval '1 day')::int)-1)*interval '1 day'
     + interval '1 day' - interval '1 millisecond')`;
@@ -65,7 +77,7 @@ export function cardStatementSyncQueries(db: Db, creditCardId: string, now = new
     sql`closing_month + CASE WHEN due_day > closing_day THEN interval '0 months' ELSE interval '1 month' END`,
     sql`due_day`,
   );
-  const candidates = sql`WITH rules AS (
+  return sql`WITH rules AS (
     SELECT r.id,r.credit_card_id,r.occurred_at,(r.installment->>'close')::timestamptz AS fixed_close,
       (r.installment->>'due')::timestamptz AS fixed_due,
       coalesce((r.installment->>'closingDay')::int,(r.cycle_rule->>'closingDay')::int,
@@ -77,7 +89,8 @@ export function cardStatementSyncQueries(db: Db, creditCardId: string, now = new
       CASE WHEN r.installment IS NOT NULL THEN coalesce(r.installment->>'billingTimeZone','UTC')
            ELSE coalesce(r.cycle_rule->>'billingTimeZone',c.billing_time_zone) END AS zone
     FROM credit_card_records r JOIN credit_cards c ON c.id=r.credit_card_id
-    WHERE r.credit_card_id=${creditCardId}::uuid AND r.statement_id IS NULL AND r.deleted_at IS NULL
+    WHERE r.statement_id IS NULL AND r.deleted_at IS NULL
+      ${creditCardId ? sql`AND r.credit_card_id=${creditCardId}::uuid` : sql``}
   ), base AS (
     SELECT *,occurred_at AT TIME ZONE zone AS occurred_local,
       date_trunc('month',coalesce(fixed_close,occurred_at) AT TIME ZONE zone) AS month_start FROM rules
@@ -88,6 +101,11 @@ export function cardStatementSyncQueries(db: Db, creditCardId: string, now = new
     SELECT id,credit_card_id,zone,(${previousEnd}+interval '1 millisecond') AT TIME ZONE zone AS cycle_start,
       coalesce(fixed_close,${cycleEnd} AT TIME ZONE zone) AS cycle_end,coalesce(fixed_due,${due} AT TIME ZONE zone) AS due_at FROM closing
   ), closed AS (SELECT * FROM cycles WHERE cycle_end <= ${now.toISOString()}::timestamptz)`;
+}
+
+/** Derived statement writes run after the financial write, inside its locked batch. */
+export function cardStatementSyncQueries(db: Db, creditCardId: string, now = new Date()) {
+  const candidates = closedCycles(now, creditCardId);
   return [
     db.execute(sql`${candidates}
       INSERT INTO credit_card_statements(credit_card_id,cycle_start,cycle_end,due_at,closed_at,billing_time_zone)
