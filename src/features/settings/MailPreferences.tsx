@@ -32,7 +32,7 @@ export function MailPreferences({ runSettingAction }: { runSettingAction: RunSet
           <ScanLine size={17} />
           Mail classification{" "}
           <Badge variant={enabled ? "info" : "muted"}>
-            {enabled ? "OpenAI available" : "Local rules only"}
+            {local ? "Local rules only" : enabled ? "OpenAI enabled" : "OpenAI not configured"}
           </Badge>
         </CardTitle>
       </CardHeader>

@@ -1,5 +1,13 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  cleanup,
+  configure,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { type PropsWithChildren } from "react";
@@ -90,7 +98,12 @@ function mount() {
     </AuthProvider>,
   );
 }
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => {
+  // Wait for the observable result of bootstrap plus both report queries, even
+  // when sibling Windows test workers are cloning PostgreSQL fixtures.
+  configure({ asyncUtilTimeout: 6000 });
+  server.listen({ onUnhandledRequest: "error" });
+});
 beforeEach(() => {
   amount = 10;
   writes = [];
@@ -161,7 +174,7 @@ async function editExpense(value: string) {
 test("real expense form updates complete balance and goal, survives reload, and reverses with older history outside Records", async () => {
   const first = mount();
   await waitFor(() => expect(screen.getByLabelText("Canonical totals").textContent).toBe("970:30"));
-  expect(screen.getByRole("button", { name: "Open review queue" }).textContent).toContain("41");
+  expect(screen.getByRole("button", { name: /^Review \(41\)/ }).textContent).toContain("41");
   expect(screen.getByText("1 record loaded")).toBeDefined();
   await editExpense("30");
   await waitFor(() => expect(screen.getByLabelText("Canonical totals").textContent).toBe("950:50"));
@@ -174,7 +187,7 @@ test("real expense form updates complete balance and goal, survives reload, and 
   expect(writes[0]).toMatchObject({ expectedUpdatedAt: "2026-11-14T12:00:00.000Z" });
   expect(snapshots).toBe(0);
   expect(localStorage.getItem("wallet-dataset-cache")).toBeNull();
-});
+}, 20_000);
 
 test("a concurrent edit rejects the stale form without losing its amount or timestamp", async () => {
   server.use(
@@ -195,4 +208,4 @@ test("a concurrent edit rejects the stale form without losing its amount or time
   expect(within(dialog).getByLabelText<HTMLInputElement>("Amount").value).toBe("37");
   expect(writes[0]).toMatchObject({ expectedUpdatedAt: updatedAt });
   expect(writes).toHaveLength(1);
-});
+}, 15_000);

@@ -1,5 +1,5 @@
 import { Plus, Search, SlidersHorizontal } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import type { PaymentStatus, RecordFilters as Filters, RecordType } from "@shared/types";
 import type { useRecordsView } from "./use-records-view";
@@ -177,6 +177,7 @@ export function RecordToolbar({ model }: { model: Model }) {
     setRecordFilters,
     clearRecordFilters,
   } = model;
+  const filterTrigger = useRef<HTMLButtonElement>(null);
   const [draft, setDraft] = useState<Filters>();
   const installments = recordFilters.installmentsOnly === "true";
   const count = appliedFilters.filter(([key]) => key !== "search").length;
@@ -218,6 +219,7 @@ export function RecordToolbar({ model }: { model: Model }) {
           />
         </div>
         <Button
+          ref={filterTrigger}
           className="h-11 rounded-xl px-3 xl:hidden"
           variant="outline"
           aria-haspopup="dialog"
@@ -239,7 +241,8 @@ export function RecordToolbar({ model }: { model: Model }) {
           type="button"
           className={chip(isReviewQueueOpen)}
           aria-pressed={isReviewQueueOpen}
-          aria-label="Open review queue"
+          title={isReviewQueueOpen ? "Close review queue" : "Open review queue"}
+          aria-controls="record-results"
           onClick={toggleReviewQueue}
         >
           Review ({reviewCount})
@@ -262,6 +265,7 @@ export function RecordToolbar({ model }: { model: Model }) {
           open
           onOpenChange={() => setDraft(undefined)}
           title="Filters"
+          returnFocus={() => filterTrigger.current?.focus({ preventScroll: true })}
           description="Choose which records to show in this period."
           saveLabel="Apply filters"
           onSubmit={apply}

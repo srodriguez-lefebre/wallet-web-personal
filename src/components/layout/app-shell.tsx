@@ -31,6 +31,7 @@ import { DateInput, NativeSelect } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
 import { GlobalSearch } from "@/components/wallet/global-search";
 import { WalletNotifications } from "@/components/wallet/wallet-notifications";
+import { usePagePosition } from "@/hooks/use-page-position";
 import { useWallet } from "@/providers/wallet-provider";
 import { cn } from "@/lib/utils";
 
@@ -50,7 +51,7 @@ const navItems = [
 
 export function AppShell({ children }: PropsWithChildren) {
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, key } = useLocation();
   const {
     dataset,
     availableMonths,
@@ -61,7 +62,9 @@ export function AppShell({ children }: PropsWithChildren) {
     setAllPeriod,
     setCustomDateRange,
     requestNewRecord,
+    isReviewQueueOpen,
   } = useWallet();
+  usePagePosition(key + (pathname === "/records" && isReviewQueueOpen ? ":review" : ""));
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
   const monthOptions = useMemo(
     () =>

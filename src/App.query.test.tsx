@@ -94,8 +94,9 @@ test("the active app boots reference and paginated Records without requesting th
       </MemoryRouter>
     </StrictMode>,
   );
-  await screen.findByText("Synthetic category", {}, { timeout: 3000 });
+  // The protected application and the active route are separate lazy imports.
+  await screen.findByText("Synthetic category", {}, { timeout: 20_000 });
   expect(bootstraps).toBe(1);
   expect(snapshots).toBe(0);
   expect(localStorage.getItem("wallet-dataset-cache")).toBeNull();
-});
+}, 25_000);

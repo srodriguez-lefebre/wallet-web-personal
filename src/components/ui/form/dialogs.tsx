@@ -56,6 +56,8 @@ export function FormDialog({
       }}
     >
       <DialogContent
+        closeDisabled={busy}
+        aria-busy={busy}
         className={className}
         onCloseAutoFocus={
           returnFocus

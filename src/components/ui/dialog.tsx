@@ -33,8 +33,8 @@ DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 
 export const DialogContent = forwardRef<
   ElementRef<typeof DialogPrimitive.Content>,
-  ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, ...props }, ref) => {
+  ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & { closeDisabled?: boolean }
+>(({ className, children, closeDisabled, ...props }, ref) => {
   const [portalContainer, setPortalContainer] = useState<HTMLDivElement | null>(null);
 
   return (
@@ -51,7 +51,10 @@ export const DialogContent = forwardRef<
         <DialogPortalContainerContext.Provider value={portalContainer}>
           {children}
         </DialogPortalContainerContext.Provider>
-        <DialogPrimitive.Close className="absolute right-3 top-3 rounded-full bg-muted p-2 text-muted-foreground transition hover:bg-secondary hover:text-foreground">
+        <DialogPrimitive.Close
+          disabled={closeDisabled}
+          className="disabled:pointer-events-none disabled:opacity-50 absolute right-3 top-3 rounded-full bg-muted p-2 text-muted-foreground transition hover:bg-secondary hover:text-foreground"
+        >
           <X className="h-4 w-4" />
           <span className="sr-only">Close</span>
         </DialogPrimitive.Close>

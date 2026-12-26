@@ -4,7 +4,7 @@ import { formatMoney } from "@shared/money";
 import type { CreditCard, CurrencyCode } from "@shared/types";
 
 import { Badge } from "@/components/ui/badge";
-import { cn } from "@/lib/utils";
+import { cn, formatCalendarDate } from "@/lib/utils";
 
 type Part = { amount: number; close: string; due: string; paid?: number; remaining?: number };
 export function ScheduleTable({
@@ -45,9 +45,12 @@ export function ScheduleTable({
               aria-current={selected ? "true" : undefined}
             >
               <div>
-                <p className="font-medium">Due {billingDate(part.due, zone)}</p>
+                <p className="font-medium">
+                  Due {formatCalendarDate(billingDate(part.due, zone), "short")}
+                </p>
                 <p className="text-xs text-muted-foreground">
-                  {index + 1}/{parts.length} · Closes {billingDate(part.close, zone)}
+                  {index + 1}/{parts.length} · Closes{" "}
+                  {formatCalendarDate(billingDate(part.close, zone), "short")}
                 </p>
                 {selected && (
                   <span className="text-xs font-medium text-primary">In selected period</span>

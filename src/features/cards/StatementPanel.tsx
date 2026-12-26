@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { NativeSelect, Input, Field } from "@/components/ui/form";
 import { useWallet } from "@/providers/wallet-provider";
-import { limitDecimalPlaces } from "@/lib/utils";
+import { limitDecimalPlaces, formatCalendarDate } from "@/lib/utils";
 import { finishAction } from "@/lib/async-event";
 
 type Props = {
@@ -70,14 +70,25 @@ export function StatementPanel({ card, statements, ready, runAction }: Props) {
             >
               {statements.map(({ statement }) => (
                 <option key={statement.id} value={statement.id}>
-                  Cycle {billingDate(statement.cycleEnd, card.billingTimeZone)} · Due{" "}
-                  {billingDate(statement.dueAt, card.billingTimeZone)}
+                  {formatCalendarDate(
+                    billingDate(statement.cycleEnd, statement.billingTimeZone),
+                    "short",
+                  )}{" "}
+                  · Due{" "}
+                  {formatCalendarDate(
+                    billingDate(statement.dueAt, statement.billingTimeZone),
+                    "short",
+                  )}
                 </option>
               ))}
             </NativeSelect>
             <div className="rounded-xl bg-primary/[0.07] p-4">
               <p className="text-sm font-medium">
-                Amount due · {billingDate(selected.statement.dueAt, card.billingTimeZone)}
+                Amount due ·{" "}
+                {formatCalendarDate(
+                  billingDate(selected.statement.dueAt, selected.statement.billingTimeZone),
+                  "short",
+                )}
               </p>
               <p className="mt-1 break-words text-3xl font-bold tracking-tight tabular-nums">
                 {money(selected.dueAmountInLimitCurrency)}

@@ -50,9 +50,18 @@
     @apply border-border;
   }
 
-  :focus-visible { outline: 2px solid hsl(var(--ring));outline-offset: 3px; }
-  input::placeholder,textarea::placeholder{color:hsl(var(--muted-foreground));opacity:1}
-  html {scroll-padding-block:1rem 6rem}
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 3px;
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: hsl(var(--muted-foreground));
+    opacity: 1;
+  }
+  html {
+    scroll-padding-block: 1rem 6rem;
+  }
   body {
     @apply bg-background text-foreground antialiased;
     font-family:
@@ -63,5 +72,13 @@
       BlinkMacSystemFont,
       "Segoe UI",
       sans-serif;
+  }
+}
+
+/* Keep the bottom sheet and its actions clear when a new dialog follows a save. */
+@media (max-width: 639px) {
+  body:has([role="dialog"]) .wallet-toast {
+    top: max(0.5rem, env(safe-area-inset-top));
+    bottom: auto;
   }
 }

@@ -62,7 +62,10 @@ function button(label: string) {
     .findAllByType("button")
     .find(
       (node) =>
+        node.props.title === label ||
         node.props["aria-label"] === label ||
+        (label === "Notifications" &&
+          String(node.props["aria-label"]).startsWith("Notifications · ")) ||
         node.children.map((child) => (typeof child === "object" ? "" : String(child))).join("") ===
           label,
     )!;
@@ -108,7 +111,9 @@ test("a pending agenda withholds combined counts and actionable partial items", 
   state.complete = false;
   state.dataset.records = [{ ...mockWalletData.records[0]!, paymentStatus: "needs_review" }];
   await mount();
-  expect(tree!.root.findAllByProps({ "aria-label": "Pending notifications" })).toHaveLength(0);
+  expect(
+    tree!.root.findAll((node) => String(node.props["aria-label"]).startsWith("Notifications · ")),
+  ).toHaveLength(0);
   await open();
   expect(JSON.stringify(tree!.toJSON())).toContain("Loading notifications...");
   expect(tree!.root.findAllByType("button")).toHaveLength(1);
@@ -124,7 +129,7 @@ test("review notification opens all-history queue and clears unrelated filters w
     },
   ];
   await mount();
-  expect(tree!.root.findByProps({ "aria-label": "Pending notifications" }).children).toEqual(["1"]);
+  expect(button("Notifications").props["aria-label"]).toBe("Notifications · 1 pending");
   await open();
   await act(async () => button("Review 1 pending record").props.onClick());
   expect(state.filters).toEqual({ type: "all", paymentStatus: "needs_review" });
@@ -201,7 +206,7 @@ test("counts overdue and due-soon visible debts and unpaid closed archived cards
     },
   ];
   await mount();
-  expect(tree!.root.findByProps({ "aria-label": "Pending notifications" }).children).toEqual(["3"]);
+  expect(button("Notifications").props["aria-label"]).toBe("Notifications · 3 pending");
   await open();
   expect(JSON.stringify(tree!.toJSON())).not.toContain("Later debt");
   expect(JSON.stringify(tree!.toJSON())).not.toContain("Hidden debt");
@@ -224,7 +229,9 @@ test("counts overdue and due-soon visible debts and unpaid closed archived cards
 test("settled and empty information appears only inside the opened popover", async () => {
   await mount();
   expect(JSON.stringify(tree!.toJSON())).not.toContain("All closed statements are settled");
-  expect(tree!.root.findAllByProps({ "aria-label": "Pending notifications" })).toHaveLength(0);
+  expect(
+    tree!.root.findAll((node) => String(node.props["aria-label"]).startsWith("Notifications · ")),
+  ).toHaveLength(0);
   await open();
   expect(JSON.stringify(tree!.toJSON())).toContain("No pending reviews or debts due soon");
   expect(JSON.stringify(tree!.toJSON())).toContain("All closed statements are settled");

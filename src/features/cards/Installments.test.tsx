@@ -91,8 +91,8 @@ test("preview a deferred purchase from Records and submit once", async () => {
   fireEvent.click(screen.getByRole("button", { name: "12" }));
   fireEvent.click(screen.getByRole("button", { name: "Jan 2027" }));
   fireEvent.click(screen.getByText(/Payment schedule/));
-  expect(screen.getByText("Due 2027-02-10")).toBeTruthy();
-  expect(screen.getByText("Due 2028-01-10")).toBeTruthy();
+  expect(screen.getByText("Due 10 Feb 2027")).toBeTruthy();
+  expect(screen.getByText("Due 10 Jan 2028")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Save installments" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(submitRecord).not.toHaveBeenCalled();

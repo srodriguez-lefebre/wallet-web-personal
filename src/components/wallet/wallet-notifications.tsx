@@ -2,10 +2,12 @@ import { useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { Bell } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { billingDate } from "@shared/card-cycle";
 import { formatMoney } from "@shared/money";
 import { debtDirectionLabels } from "@shared/constants";
 import { debtDueState, selectDebtsByDueDate } from "@shared/planning";
 
+import { formatCalendarDate } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useCardAgenda } from "@/hooks/wallet-entities";
@@ -51,14 +53,14 @@ export function WalletNotifications() {
           variant="outline"
           size="icon"
           className="relative"
-          aria-label="Notifications"
+          aria-label={count ? "Notifications · " + count + " pending" : "Notifications"}
           title={attention ? `${count} pending notifications` : "Loading notifications"}
           onClick={() => setOpen(!open)}
         >
           <Bell className="h-4 w-4" />
           {count > 0 && (
             <span
-              aria-label="Pending notifications"
+              aria-hidden="true"
               className="absolute -right-2 -top-2 min-w-5 rounded-full bg-amber-500 px-1 text-xs font-semibold leading-5 text-black"
             >
               {count}
@@ -98,7 +100,7 @@ export function WalletNotifications() {
                       <li key={debt.id}>
                         <button
                           type="button"
-                          aria-label={`Open debt ${debt.name}`}
+                          title={`Open debt ${debt.name}`}
                           onClick={() => goTo("/debts")}
                           className="w-full rounded-md border p-3 text-left hover:bg-secondary focus-visible:outline focus-visible:outline-ring"
                         >
@@ -131,7 +133,7 @@ export function WalletNotifications() {
                         <li key={entry.statement.id}>
                           <button
                             type="button"
-                            aria-label={`Open statement ${entry.card.name}`}
+                            title={`Open statement ${entry.card.name}`}
                             onClick={() => goTo(entry.href)}
                             className="w-full rounded-md border p-3 text-left hover:bg-secondary focus-visible:outline focus-visible:outline-ring"
                           >
@@ -140,7 +142,12 @@ export function WalletNotifications() {
                               {!entry.card.isActive && <Badge variant="muted">Archived</Badge>}
                             </span>
                             <span className="mt-1 block text-xs text-muted-foreground">
-                              Due {entry.statement.dueAt.slice(0, 10)} ·{" "}
+                              Due{" "}
+                              {formatCalendarDate(
+                                billingDate(entry.statement.dueAt, entry.statement.billingTimeZone),
+                                "short",
+                              )}{" "}
+                              ·{" "}
                               {formatMoney(
                                 entry.dueAmountInLimitCurrency,
                                 entry.card.limitCurrency,

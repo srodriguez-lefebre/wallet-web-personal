@@ -15,6 +15,7 @@ import type { CreditCard } from "@shared/types";
 import { useCardInsights } from "@/hooks/wallet-entities";
 import { useWallet } from "@/providers/wallet-provider";
 import { ReadState } from "@/components/page/read-state";
+import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 
 export default function CardInsights({
@@ -25,10 +26,22 @@ export default function CardInsights({
   selection: Parameters<typeof useCardInsights>[1];
 }) {
   const { dataset } = useWallet();
-  const { categoryUsage, expenseTrend, isError, isPending } = useCardInsights(card.id, selection);
+  const { categoryUsage, expenseTrend, isError, isPending, retry, isFetching } = useCardInsights(
+    card.id,
+    selection,
+  );
   const total = categoryUsage.reduce((sum, item) => sum + item.amount, 0);
   const money = (value: number) => formatMoney(value, dataset.settings.primaryCurrency);
-  if (isPending || isError) return <ReadState label="spending details" error={isError} />;
+  if (isPending || (isError && isFetching)) return <ReadState label="spending details" />;
+  if (isError)
+    return (
+      <div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-sm">
+        <span>Spending details are unavailable.</span>
+        <Button size="sm" variant="outline" onClick={retry}>
+          Retry details
+        </Button>
+      </div>
+    );
   return (
     <div className="mt-3 min-w-0 space-y-3 text-sm">
       <h3 className="font-semibold">Limit use by category</h3>

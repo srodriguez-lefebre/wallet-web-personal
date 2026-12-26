@@ -18,7 +18,7 @@ afterEach(cleanup);
 test("opens the category tree and selects a child by its parent's name with the keyboard", () => {
   const onChange = vi.fn();
   render(<CategoryCombobox categories={categories} onChange={onChange} />);
-  fireEvent.click(screen.getByRole("button", { name: "Category" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Category · / }));
   const search = screen.getByRole("combobox", { name: "Search categories" });
   expect(document.activeElement).toBe(search);
   expect(screen.getByRole("option", { name: "Shopping" })).toBeTruthy();
@@ -55,7 +55,7 @@ test("uses first-page recent categories and supports an empty option and a custo
       />
     </QueryClientProvider>,
   );
-  fireEvent.click(screen.getByRole("button", { name: "Category" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Category · / }));
   const recents = screen.getByRole("group", { name: "Recent categories" });
   expect(within(recents).getAllByRole("option")).toHaveLength(1);
   expect(within(recents).getByRole("option", { name: "Café / Breakfast" })).toBeTruthy();
@@ -76,7 +76,7 @@ test("the picker stays inside the modal scroll boundary and Tab advances in the 
       </DialogContent>
     </Dialog>,
   );
-  fireEvent.click(screen.getByRole("button", { name: "Category" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Category · / }));
   const dialog = screen.getByRole("dialog", { name: "Movement" });
   expect(within(dialog).getByRole("listbox", { name: "Category" })).toBeTruthy();
   fireEvent.keyDown(screen.getByRole("combobox"), { key: "Tab" });
@@ -93,7 +93,7 @@ test("movement type shows income and mixed categories while keeping pre-migratio
     root,
   ];
   render(<CategoryCombobox categories={types} kind="income" onChange={vi.fn()} />);
-  fireEvent.click(screen.getByRole("button", { name: "Category" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Category · / }));
   expect(screen.queryByRole("option", { name: "Groceries" })).toBeNull();
   for (const name of ["Salary", "Reimbursements", "Café"]) {
     expect(screen.getByRole("option", { name })).toBeTruthy();

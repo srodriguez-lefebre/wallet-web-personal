@@ -99,7 +99,7 @@ test("merge preview totals every descendant reference before confirmation", asyn
   );
   expect(screen.getByText("4", { exact: true })).toBeTruthy();
   expect(screen.getByText("Pastries", { exact: true })).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Destination category" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Destination category · / }));
   fireEvent.click(screen.getByRole("option", { name: "Groceries" }));
   fireEvent.click(screen.getByRole("button", { name: "Merge categories" }));
   await vi.waitFor(() => expect(submit).toHaveBeenCalledWith("target"));
@@ -116,7 +116,7 @@ test("offers inline creation and returns the created ID to the requesting select
       <CategoryCombobox categories={categories} enableCreation onChange={change} />
     </CategoryCreationContext.Provider>,
   );
-  fireEvent.click(screen.getByRole("button", { name: "Category" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Category · / }));
   fireEvent.change(screen.getByRole("combobox"), { target: { value: " Road trip " } });
   fireEvent.click(screen.getByRole("option", { name: "New category…" }));
   expect(create).toHaveBeenCalledOnce();
@@ -145,7 +145,7 @@ test("editing sends just the changed parent and excludes descendants from parent
   render(
     <CategoryFormDialog categories={categories} category={child} onSave={save} onClose={vi.fn()} />,
   );
-  fireEvent.click(screen.getByRole("button", { name: "Parent" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Parent · / }));
   expect(screen.queryByRole("option", { name: "Café / Breakfast / Pastries" })).toBeNull();
   fireEvent.click(screen.getByRole("option", { name: "Others" }));
   fireEvent.click(screen.getByRole("button", { name: "Save category" }));

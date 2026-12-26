@@ -13,9 +13,17 @@ const calendarDateFormat = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 
-export function formatCalendarDate(value: string) {
+const shortCalendarDateFormat = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+export function formatCalendarDate(value: string, style: "short" | "long" = "long") {
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "Date unavailable" : calendarDateFormat.format(date);
+  return Number.isNaN(date.getTime())
+    ? "Date unavailable"
+    : (style === "short" ? shortCalendarDateFormat : calendarDateFormat).format(date);
 }
 
 export function limitDecimalPlaces(value: string, maxDecimals = 2) {

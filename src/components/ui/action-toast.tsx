@@ -18,7 +18,7 @@ export function ActionToast({ toast }: { toast: ActionToastState | null }) {
   return (
     <div
       className={cn(
-        "fixed bottom-20 right-4 z-[70] max-w-[calc(100vw-2rem)] lg:bottom-5 inline-flex items-center gap-2 rounded-full border bg-card px-3 py-2 text-sm font-medium shadow-lg",
+        "wallet-toast pointer-events-none fixed bottom-20 right-4 z-[70] max-w-[calc(100vw-2rem)] lg:bottom-5 inline-flex items-center gap-2 rounded-full border bg-card px-3 py-2 text-sm font-medium shadow-lg",
         toast.status === "processing" && "border-sky-500/30 text-sky-800 dark:text-sky-300",
         toast.status === "success" &&
           "border-emerald-500/30 text-emerald-800 dark:text-emerald-300",

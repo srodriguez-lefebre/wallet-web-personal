@@ -1,46 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { goalPatchSchema } from "@shared/schemas";
-import { mockWalletData } from "@shared/mock-data";
 
 import { buildGoalUpdatePayload } from "./goal-update";
-import { historicalGoalPatches } from "./historical-goals";
 
 describe("buildGoalUpdatePayload", () => {
-  it("combines historical associations into one guarded patch per record without dropping earlier goals", () => {
-    const record = {
-      ...mockWalletData.records[0]!,
-      goalIds: ["existing"],
-      goalAssociations: [
-        {
-          goalId: "existing",
-          assignmentSource: "manual" as const,
-          useReserved: true,
-          reserveIncome: true,
-        },
-      ],
-      updatedAt: "2026-11-14T12:00:00.000Z",
-    };
-    const patches = historicalGoalPatches(
-      [record],
-      [
-        { goalId: "first", recordIds: [record.id] },
-        { goalId: "second", recordIds: [record.id] },
-      ],
+  it("requires a non-empty, versioned preview when attaching history", () => {
+    const fingerprint = "a".repeat(64);
+    expect(goalPatchSchema.safeParse({ confirmedHistory: { count: 2, fingerprint } }).success).toBe(
+      true,
     );
-    expect(patches).toHaveLength(1);
-    expect(patches[0]).toMatchObject({
-      id: record.id,
-      patch: { goalIds: ["existing", "first", "second"], expectedUpdatedAt: record.updatedAt },
-    });
-    expect(patches[0]!.patch.goalAssociations).toEqual([
-      record.goalAssociations[0],
-      ...["first", "second"].map((goalId) => ({
-        goalId,
-        assignmentSource: "date_rule",
-        useReserved: false,
-        reserveIncome: true,
-      })),
-    ]);
+    expect(goalPatchSchema.safeParse({ confirmedHistory: { count: 0, fingerprint } }).success).toBe(
+      false,
+    );
+    expect(goalPatchSchema.safeParse({ confirmedHistory: { count: 2 } }).success).toBe(false);
   });
   it("builds a PATCH-compatible payload without goal tags", () => {
     const payload = buildGoalUpdatePayload(

@@ -184,24 +184,22 @@ test("the queue toggle opens global review from a manually filtered Needs review
   await act(async () => {
     tree = create(<RecordsView />);
   });
-  expect(tree!.root.findByProps({ "aria-label": "Open review queue" }).props["aria-pressed"]).toBe(
+  expect(tree!.root.findByProps({ "aria-controls": "record-results" }).props["aria-pressed"]).toBe(
     false,
   );
   await act(async () =>
-    tree!.root.findByProps({ "aria-label": "Open review queue" }).props.onClick(),
+    tree!.root.findByProps({ "aria-controls": "record-results" }).props.onClick(),
   );
   expect(openReviewQueue).toHaveBeenCalledOnce();
   expect(closeReviewQueue).not.toHaveBeenCalled();
   await act(async () => tree!.update(<RecordsView />));
-  expect(tree!.root.findByProps({ "aria-label": "Open review queue" }).props["aria-pressed"]).toBe(
+  expect(tree!.root.findByProps({ "aria-controls": "record-results" }).props["aria-pressed"]).toBe(
     true,
   );
-  await act(async () =>
-    tree!.root.findByProps({ "aria-label": "Remove Status filter" }).props.onClick(),
-  );
+  await act(async () => tree!.root.findByProps({ title: "Remove Status filter" }).props.onClick());
   await act(async () => tree!.update(<RecordsView />));
   expect(filters).toEqual({ accountId: "bank", paymentStatus: "needs_review" });
-  expect(tree!.root.findByProps({ "aria-label": "Open review queue" }).props["aria-pressed"]).toBe(
+  expect(tree!.root.findByProps({ "aria-controls": "record-results" }).props["aria-pressed"]).toBe(
     false,
   );
 });
@@ -214,7 +212,7 @@ test.each(["cleared", "needs_review"] as const)(
       tree = create(<RecordsView />);
     });
     await act(async () =>
-      tree!.root.findByProps({ "aria-label": "Open review queue" }).props.onClick(),
+      tree!.root.findByProps({ "aria-controls": "record-results" }).props.onClick(),
     );
     await act(async () => tree!.update(<RecordsView />));
     const statusSelect = tree!.root
@@ -249,9 +247,7 @@ test("Note receives focus only when explicitly opened, including after removal",
   );
   await act(async () => tree!.update(<RecordsView />));
   expect(focus).toHaveBeenCalledTimes(1);
-  await act(async () =>
-    tree!.root.findByProps({ "aria-label": "Remove Note filter" }).props.onClick(),
-  );
+  await act(async () => tree!.root.findByProps({ title: "Remove Note filter" }).props.onClick());
   await act(async () => tree!.update(<RecordsView />));
   await act(async () => addNote().props.onClick());
   expect(focus).toHaveBeenCalledTimes(2);
@@ -269,12 +265,10 @@ test("dismissing the review status chip uses the same return action as the toggl
     tree = create(<RecordsView />);
   });
   await act(async () =>
-    tree!.root.findByProps({ "aria-label": "Open review queue" }).props.onClick(),
+    tree!.root.findByProps({ "aria-controls": "record-results" }).props.onClick(),
   );
   await act(async () => tree!.update(<RecordsView />));
-  await act(async () =>
-    tree!.root.findByProps({ "aria-label": "Remove Status filter" }).props.onClick(),
-  );
+  await act(async () => tree!.root.findByProps({ title: "Remove Status filter" }).props.onClick());
   expect(closeReviewQueue).toHaveBeenCalledOnce();
 });
 test("removing a card sends JSON null and preserves an unchanged precise timestamp", async () => {
@@ -372,12 +366,12 @@ test("clicking the active review queue again restores the previous period and fi
     tree = create(<RecordsView />);
   });
   await act(async () =>
-    tree!.root.findByProps({ "aria-label": "Open review queue" }).props.onClick(),
+    tree!.root.findByProps({ "aria-controls": "record-results" }).props.onClick(),
   );
   await act(async () => tree!.update(<RecordsView />));
   expect(tree!.root.findAllByProps({ role: "button" })).toHaveLength(1);
   await act(async () =>
-    tree!.root.findByProps({ "aria-label": "Open review queue" }).props.onClick(),
+    tree!.root.findByProps({ "aria-controls": "record-results" }).props.onClick(),
   );
   await act(async () => tree!.update(<RecordsView />));
   expect(filters).toEqual({});
@@ -483,7 +477,7 @@ test("review queue clears incompatible filters and includes drafts outside the s
     tree = create(<RecordsView />);
   });
   await act(async () =>
-    tree!.root.findByProps({ "aria-label": "Open review queue" }).props.onClick(),
+    tree!.root.findByProps({ "aria-controls": "record-results" }).props.onClick(),
   );
   await act(async () => tree!.update(<RecordsView />));
   expect(openReviewQueue).toHaveBeenCalledOnce();
@@ -498,7 +492,7 @@ test("review count uses complete reference metadata independently of the loaded 
     tree = create(<RecordsView />);
   });
   expect(
-    JSON.stringify(tree!.root.findByProps({ "aria-label": "Open review queue" }).props.children),
+    JSON.stringify(tree!.root.findByProps({ "aria-controls": "record-results" }).props.children),
   ).toContain("41");
 });
 test("duplicating opens a fresh draft and writes only once on submit with current conversions", async () => {

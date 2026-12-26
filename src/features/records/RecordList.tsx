@@ -70,7 +70,7 @@ export function RecordList({
     [accounts, categories, creditCards, tags],
   );
   return (
-    <Card className="min-w-0">
+    <Card id="record-results" className="min-w-0">
       <CardHeader className="px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <CardTitle>
@@ -99,14 +99,14 @@ export function RecordList({
                 key={key}
                 type="button"
                 className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-left text-xs font-medium hover:bg-secondary/70"
-                aria-label={`Remove ${label} filter`}
-                title={value}
+                title={`Remove ${label} filter`}
                 onClick={() => {
                   if (key === "paymentStatus" && isReviewQueueOpen) closeReviewQueue();
                   else setRecordFilters({ [key]: undefined });
                   if (key === "note") setShowNoteFilter(false);
                 }}
               >
+                <span className="sr-only">Remove filter </span>
                 <span className="truncate">
                   {label}: {value}
                 </span>

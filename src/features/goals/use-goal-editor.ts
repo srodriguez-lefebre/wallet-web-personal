@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 
 import type { ActionToastOptions } from "@/lib/action-toast-runner";
 import type { Goal } from "@shared/types";
+import type { GoalPatch } from "@shared/schemas";
 
 import { useAccounts, useGoals } from "@/hooks/wallet-entities";
 import { useWallet } from "@/providers/wallet-provider";
@@ -11,9 +12,13 @@ import { useDraftFields } from "@/hooks/use-draft-fields";
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
 import { commitDraftRows, draftBaseline } from "@/lib/draft-list";
 import { buildGoalUpdatePayload, type GoalUpdateDraft } from "@/lib/goal-update";
-import { historicalGoalPatches } from "@/lib/historical-goals";
 import { useActionToast } from "@/lib/use-action-toast";
-export type GoalDraft = GoalUpdateDraft & { id: string; isDeleted: boolean };
+export type GoalDraft = GoalUpdateDraft & {
+  id: string;
+  isDeleted: boolean;
+  includeHistory?: boolean;
+};
+type HistorySelection = Map<string, NonNullable<GoalPatch["confirmedHistory"]>>;
 function buildGoalDrafts(goals: Goal[]): GoalDraft[] {
   return goals.map((goal) => ({
     id: goal.id,
@@ -41,15 +46,8 @@ export function useGoalEditor() {
   const { confirm, confirmationProps, isActive } = useConfirmDialog();
   const { toast, runAction } = useActionToast();
   const navigate = useNavigate();
-  const {
-    dataset,
-    addGoal,
-    updateGoal,
-    updateRecord,
-    deleteGoal,
-    addGoalReservation,
-    getCompleteDataset,
-  } = useWallet();
+  const { dataset, addGoal, updateGoal, deleteGoal, addGoalReservation, previewGoalHistory } =
+    useWallet();
   const [showHidden, setShowHidden] = useState(false);
   const goalReads = useGoals();
   const accountReads = useAccounts();
@@ -200,17 +198,70 @@ export function useGoalEditor() {
       }))
     )
       return;
-    await performGoalAction(saveGoalDrafts, {
+    if (working.current || !isActive()) return;
+    const confirmed: HistorySelection = new Map();
+    working.current = true;
+    setIsWorking(true);
+    setEditError("");
+    try {
+      for (const draft of goalDrafts) {
+        if (
+          draft.isDeleted ||
+          !draft.includeHistory ||
+          !draft.autoCaptureEnabled ||
+          draft.status !== "active" ||
+          savedDrafts.current.get(draft.id) === JSON.stringify(draft)
+        )
+          continue;
+        if (
+          !draft.autoCaptureStart ||
+          !draft.autoCaptureEnd ||
+          draft.autoCaptureStart > draft.autoCaptureEnd
+        )
+          throw new Error("Choose a valid expense date range.");
+        const preview = await previewGoalHistory(
+          draft.id,
+          draft.autoCaptureStart,
+          draft.autoCaptureEnd,
+        );
+        if (!preview.count) continue;
+        if (
+          !(await confirm({
+            title: "Link existing expenses?",
+            description:
+              preview.count +
+              " matching expense" +
+              (preview.count === 1 ? "" : "s") +
+              " will be linked to " +
+              draft.name +
+              " when you save. Existing links and reserved funds stay unchanged.",
+            confirmLabel: "Link and save",
+            destructive: false,
+          }))
+        )
+          return;
+        confirmed.set(draft.id, preview);
+      }
+    } catch (error) {
+      setEditError(error instanceof Error ? error.message : "Could not preview matching expenses.");
+      return;
+    } finally {
+      working.current = false;
+      setIsWorking(false);
+    }
+    if (!isActive()) return;
+    await performGoalAction(() => saveGoalDrafts(confirmed), {
       processing: "Saving goals...",
       success: "Goals saved",
       error: "Could not save goals",
     });
   }
-  async function saveGoalDrafts() {
+  async function saveGoalDrafts(confirmed: HistorySelection) {
     const activeDrafts = goalDrafts.filter((draft) => !draft.isDeleted);
     const invalidDraft = activeDrafts.find(
       (draft) =>
         !draft.name.trim() ||
+        !Number.isFinite(Number(draft.targetAmount)) ||
         Number(draft.targetAmount) <= 0 ||
         (draft.autoCaptureEnabled &&
           (!draft.autoCaptureStart ||
@@ -222,59 +273,15 @@ export function useGoalEditor() {
       throw new Error("Make sure every goal has a name and an amount greater than zero.");
     }
 
-    const needsHistory = activeDrafts.some(
-      (draft) =>
-        draft.autoCaptureEnabled &&
-        draft.status === "active" &&
-        savedDrafts.current.get(draft.id) !== JSON.stringify(draft) &&
-        draft.autoCaptureStart &&
-        draft.autoCaptureStart <= new Date().toISOString().slice(0, 10),
-    );
-    const historyRecords = needsHistory ? (await getCompleteDataset()).records : [];
-    const historicalAssociations: Array<{ goalId: string; recordIds: string[] }> = [];
-    for (const draft of activeDrafts) {
-      if (
-        !draft.autoCaptureEnabled ||
-        draft.status !== "active" ||
-        savedDrafts.current.get(draft.id) === JSON.stringify(draft) ||
-        !draft.autoCaptureStart ||
-        draft.autoCaptureStart > new Date().toISOString().slice(0, 10)
-      )
-        continue;
-      const recordIds = historyRecords
-        .filter(
-          (record) =>
-            record.type === "expense" &&
-            record.paymentStatus !== "cancelled" &&
-            record.occurredAt.slice(0, 10) >= draft.autoCaptureStart &&
-            record.occurredAt.slice(0, 10) <= draft.autoCaptureEnd &&
-            !(record.goalIds ?? []).includes(draft.id),
-        )
-        .map((record) => record.id);
-      if (
-        recordIds.length &&
-        (await confirm({
-          title: "Associate historical expenses?",
-          description: `${recordIds.length} historical expenses match ${draft.name}. Associate them now?`,
-          confirmLabel: "Associate expenses",
-          destructive: false,
-        }))
-      )
-        historicalAssociations.push({ goalId: draft.id, recordIds });
-    }
-
-    for (const { id, patch } of historicalGoalPatches(historyRecords, historicalAssociations)) {
-      if (!isActive()) return;
-      await updateRecord(id, patch);
-    }
-
     await commitDraftRows(goalDrafts, savedDrafts.current, async (draft) => {
       if (!isActive()) throw new DOMException("Goal view closed", "AbortError");
       if (draft.isDeleted) return deleteGoal(draft.id);
       const currentGoal = dataset.goals.find((goal) => goal.id === draft.id);
       if (!currentGoal) throw new Error("Goal no longer available. Reload before continuing.");
 
-      return updateGoal(draft.id, buildGoalUpdatePayload(draft, currentGoal.icon));
+      const payload = buildGoalUpdatePayload(draft, currentGoal.icon);
+      const history = confirmed.get(draft.id);
+      return updateGoal(draft.id, history ? { ...payload, confirmedHistory: history } : payload);
     });
 
     const selectedDraft = goalDrafts.find((draft) => draft.id === goalId);

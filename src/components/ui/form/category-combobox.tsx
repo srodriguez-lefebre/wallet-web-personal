@@ -65,7 +65,6 @@ export function CategoryCombobox({
   const searchInput = useRef<HTMLInputElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const tabDirection = useRef<1 | -1>(undefined);
-  const valueId = `${listId}-value`;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [cursor, setCursor] = useState(-1);
@@ -214,8 +213,7 @@ export function CategoryCombobox({
         <button
           type="button"
           id={id}
-          aria-label={label}
-          aria-describedby={valueId}
+          aria-label={label + " · " + (selected?.path ?? placeholder)}
           ref={trigger}
           disabled={disabled}
           className={cn(
@@ -231,7 +229,7 @@ export function CategoryCombobox({
                 size="sm"
               />
             )}
-            <span id={valueId} className={cn("truncate", !selected && "text-muted-foreground")}>
+            <span className={cn("truncate", !selected && "text-muted-foreground")}>
               {selected?.path ?? placeholder}
             </span>
           </span>

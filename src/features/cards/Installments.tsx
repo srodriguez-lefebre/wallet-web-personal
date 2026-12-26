@@ -1,7 +1,7 @@
 import { schedule } from "@shared/card-installments";
 import { formatMoney } from "@shared/money";
 import { CalendarRange } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { ScheduleTable } from "./ScheduleTable";
@@ -40,15 +40,18 @@ type Props = {
   onSaved?: (count: number) => void;
   runAction: ReturnType<typeof useActionToast>["runAction"];
 };
-type OpenProps = Props & { close: () => void };
+type OpenProps = Props & { close: () => void; returnFocus: () => void };
 export function InstallmentButton(props: Props) {
   const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const returnFocus = () => trigger.current?.focus({ preventScroll: true });
   const icon = props.iconOnly ?? (Boolean(props.draft) || Boolean(props.walletId && !props.count));
   return (
     <div className="relative inline-flex shrink-0" onSubmit={(event) => event.stopPropagation()}>
       {icon ? (
         <>
           <button
+            ref={trigger}
             type="button"
             aria-label="Installments"
             aria-haspopup="dialog"
@@ -79,6 +82,7 @@ export function InstallmentButton(props: Props) {
         </>
       ) : (
         <button
+          ref={trigger}
           type="button"
           aria-haspopup="dialog"
           aria-expanded={open}
@@ -100,9 +104,9 @@ export function InstallmentButton(props: Props) {
       )}
       {open &&
         (props.movementId || props.walletId ? (
-          <LoadPlan {...props} close={() => setOpen(false)} />
+          <LoadPlan {...props} close={() => setOpen(false)} returnFocus={returnFocus} />
         ) : (
-          <Plan {...props} close={() => setOpen(false)} />
+          <Plan {...props} close={() => setOpen(false)} returnFocus={returnFocus} />
         ))}
     </div>
   );
@@ -122,6 +126,7 @@ function LoadPlan(props: OpenProps) {
           query.isPending ? "Loading purchase…" : "Purchase unavailable. Refresh and retry."
         }
         onOpenChange={props.close}
+        returnFocus={props.returnFocus}
         onSubmit={() => undefined}
       />
     );
@@ -130,6 +135,7 @@ function LoadPlan(props: OpenProps) {
 function Plan({
   card,
   close,
+  returnFocus,
   runAction,
   data,
   draft,
@@ -226,6 +232,7 @@ function Plan({
             : "")
       }
       onOpenChange={close}
+      returnFocus={returnFocus}
       saveLabel={undo ? "Restore single charge" : preview ? "Use schedule" : "Save installments"}
       readOnly={Boolean(locked) || !validPurchase}
       canSubmit={canSave}

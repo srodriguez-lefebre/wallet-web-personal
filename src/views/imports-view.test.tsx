@@ -16,8 +16,16 @@ vi.mock("@/providers/wallet-provider", () => ({
   useWallet: () =>
     withWalletMetadata({
       dataset: state.dataset,
-      getBackupDataset: state.backup,
-      getCompleteDataset: state.complete,
+      getPortableSnapshot: async (scope: "active" | "backup") => {
+        const data = await (scope === "backup" ? state.backup() : state.complete());
+        const text = JSON.stringify(data);
+        return {
+          data,
+          text,
+          bytes: new TextEncoder().encode(text).length,
+          checksum: "a".repeat(64),
+        };
+      },
       importRecords: state.importRecords,
       selectedDateRange: { from: "2026-06-01", to: "2026-06-30" },
       selectedPeriodMode: "month",
@@ -64,7 +72,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
-test("JSON export downloads complete archived history and remembers only date and counts", async () => {
+test("JSON export downloads archived history and stores only verification metadata", async () => {
   vi.useFakeTimers();
   const stored = new Map<string, string>(),
     anchor = { href: "", download: "", click: vi.fn() };
@@ -104,8 +112,16 @@ test("JSON export downloads complete archived history and remembers only date an
   const downloaded = JSON.parse(await (createUrl.mock.calls[0]![0] as Blob).text());
   expect(downloaded.records).toHaveLength(backup.records.length);
   const receipt = JSON.parse(stored.get("wallet-last-backup-export")!);
-  expect(Object.keys(receipt).sort()).toEqual(["cardRecords", "records", "requestedAt"]);
+  expect(Object.keys(receipt).sort()).toEqual([
+    "bytes",
+    "cardRecords",
+    "checksum",
+    "records",
+    "requestedAt",
+  ]);
   expect(receipt.records).toBe(backup.records.length);
+  expect(receipt.bytes).toBe((createUrl.mock.calls[0]![0] as Blob).size);
+  expect(receipt.checksum).toBe("a".repeat(64));
 });
 test("two import clicks do not submit two financial batches", async () => {
   let release!: (value: typeof mockWalletData) => void;

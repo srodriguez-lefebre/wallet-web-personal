@@ -41,13 +41,18 @@ export function StatementAgenda({
         )}
         {visible.map((entry) => {
           const { card, statement, urgency, daysUntilDue } = entry;
-          const due = billingDate(statement.dueAt, card.billingTimeZone);
+          const due = billingDate(statement.dueAt, statement.billingTimeZone);
+          const closed = billingDate(statement.cycleEnd, statement.billingTimeZone);
           const overdue = urgency === "overdue";
           const when = overdue
             ? "Overdue · " + Math.abs(daysUntilDue) + (daysUntilDue === -1 ? " day" : " days")
             : urgency === "today"
               ? "Due today"
-              : "Due " + formatCalendarDate(due);
+              : overview
+                ? "Due " + formatCalendarDate(due, "short")
+                : daysUntilDue === 1
+                  ? "Due tomorrow"
+                  : "Due in " + daysUntilDue + " days";
           return (
             <Link
               key={statement.id}
@@ -56,6 +61,7 @@ export function StatementAgenda({
             >
               <time
                 dateTime={due}
+                aria-hidden="true"
                 className={cn(
                   "grid h-11 w-10 place-content-center rounded-xl text-center text-sm font-bold leading-4",
                   overdue
@@ -82,10 +88,13 @@ export function StatementAgenda({
                   {entry.paidAmountInLimitCurrency > 0 ? " · Partial" : ""}
                 </p>
                 {!overview && (
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Statement closed{" "}
-                    {formatCalendarDate(billingDate(statement.cycleEnd, card.billingTimeZone))}
-                  </p>
+                  <time
+                    dateTime={closed}
+                    aria-label={"Statement closed " + formatCalendarDate(closed)}
+                    className="mt-1 block text-xs text-muted-foreground"
+                  >
+                    Closed {formatCalendarDate(closed, "short")}
+                  </time>
                 )}
               </div>
               <span className="text-right">
@@ -93,9 +102,13 @@ export function StatementAgenda({
                   {formatMoney(entry.dueAmountInLimitCurrency, card.limitCurrency)}
                 </strong>
                 {!overview && (
-                  <span className="mt-1 block text-xs text-muted-foreground">
-                    {formatCalendarDate(due)}
-                  </span>
+                  <time
+                    dateTime={due}
+                    aria-label={"Due " + formatCalendarDate(due)}
+                    className="mt-1 block text-xs text-muted-foreground"
+                  >
+                    {formatCalendarDate(due, "short")}
+                  </time>
                 )}
               </span>
               <ChevronRight

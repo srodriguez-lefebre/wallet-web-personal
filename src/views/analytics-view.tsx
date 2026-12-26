@@ -179,11 +179,14 @@ export function AnalyticsView() {
         ) : null}
       </PageHeader>
       <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
-        <span className="text-muted-foreground">Count installments by</span>
+        <span className="basis-full text-xs font-medium text-muted-foreground sm:basis-auto sm:text-sm">
+          Count installments by
+        </span>
         {[false, true].map((byDate) => (
           <Button
             key={String(byDate)}
             size="sm"
+            className="flex-1 sm:flex-none"
             variant={purchaseBasis === byDate ? "default" : "outline"}
             aria-pressed={purchaseBasis === byDate}
             onClick={() => setPurchaseBasis(byDate)}

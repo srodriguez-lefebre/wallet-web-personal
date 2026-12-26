@@ -30,8 +30,8 @@ export function AccountCard({ item, primary, busy, onRecords, onReports, onPrima
           type="button"
           className="group block min-w-0 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
           onClick={onRecords}
-          aria-label={"View records for " + account.name}
         >
+          <span className="sr-only">View records for </span>
           <span className="flex min-w-0 items-center gap-3">
             <span
               aria-hidden

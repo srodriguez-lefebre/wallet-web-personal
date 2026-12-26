@@ -179,6 +179,11 @@ export function useCardInsights(id: string, selection: ReportRequest) {
     expenseTrend: report.data?.expenseTrend ?? [],
     isPending: categories.isPending || report.isPending,
     isError: categories.isError || report.isError,
+    retry: () => {
+      if (categories.isError) void categories.refetch();
+      if (report.isError) void report.refetch();
+    },
+    isFetching: categories.isFetching || report.isFetching,
   };
 }
 export function useOverviewSummary(selection: Omit<ReportRequest, "creditCardId">) {

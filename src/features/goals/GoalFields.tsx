@@ -145,6 +145,16 @@ export function GoalFields({ draft, change, editing = false }: Props) {
                       onChange={(e) => change({ autoCaptureEnd: e.target.value })}
                     />
                   </Field>
+                  {draft.status === "active" && editing && (
+                    <label className="col-span-2 flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={draft.includeHistory ?? false}
+                        onChange={(e) => change({ includeHistory: e.target.checked })}
+                      />
+                      Also link existing expenses in this range
+                    </label>
+                  )}
                   <Field
                     htmlFor={id + "reservation"}
                     className="col-span-2"

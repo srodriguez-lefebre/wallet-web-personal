@@ -169,6 +169,14 @@ export function createWalletActions(
     ...aliases,
     ...payments,
     getCompleteDataset,
+    previewGoalHistory: async (id: string, from: string, to: string) => {
+      await options.waitForWrites();
+      return client["goals.historyPreview"]({
+        params: { id },
+        query: { from, to },
+        signal: options.signal,
+      });
+    },
     getBackupDataset,
     getPortableSnapshot,
     restorePortableBackup: async (body: WalletBackup) => {

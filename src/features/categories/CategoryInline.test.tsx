@@ -30,7 +30,7 @@ test("creates a category inside a movement form and restores focus to the select
       </Dialog>
     </CategoryCreationProvider>,
   );
-  const selector = screen.getByRole("button", { name: "Category" });
+  const selector = screen.getByRole("button", { name: /^Category · / });
   fireEvent.click(selector);
   fireEvent.change(screen.getByRole("combobox"), { target: { value: "Bicycles" } });
   fireEvent.click(screen.getByRole("option", { name: "New category…" }));
