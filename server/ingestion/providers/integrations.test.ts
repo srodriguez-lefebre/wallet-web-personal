@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 
+import { resetMailFixture } from "../../../scripts/sandbox/mail-fixture.js";
 import { createPostgresTestDatabase } from "../../../scripts/sandbox/postgres-test";
 import { createDb } from "../../db/client";
 import { resolveFrozenRate } from "../exchange-rates";
@@ -18,9 +19,7 @@ beforeAll(async () => {
   fixture = await createPostgresTestDatabase();
 }, 60000);
 beforeEach(async () => {
-  await fixture.pool.query(
-    "TRUNCATE provider_state,exchange_rates,ingestion_events,accounts,settings CASCADE",
-  );
+  await resetMailFixture(fixture, "keep");
   fetchMock.mockReset();
   vi.stubGlobal("fetch", fetchMock);
   vi.stubEnv("OPENAI_API_KEY", "synthetic-provider-key");

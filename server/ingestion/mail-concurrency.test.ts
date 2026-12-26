@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 
+import { resetMailFixture } from "../../scripts/sandbox/mail-fixture.js";
 import { createPostgresTestDatabase } from "../../scripts/sandbox/postgres-test.js";
 import { createDb } from "../db/client.js";
 import { processMailIngestion } from "./process-mail-ingestion.js";
@@ -20,7 +21,7 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   vi.restoreAllMocks();
-  await fixture.pool.query("TRUNCATE accounts, categories, credit_cards, settings CASCADE");
+  await resetMailFixture(fixture, "reset");
   await fixture.pool.query(
     "INSERT INTO accounts(id,name,type,currency,initial_balance,color,icon) VALUES($1,'Test','bank','UYU',500,'blue','bank')",
     [accountId],

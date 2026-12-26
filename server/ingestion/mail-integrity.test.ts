@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 
 import { runMailAutomation } from "../../scripts/sandbox/mail.js";
+import { resetMailFixture } from "../../scripts/sandbox/mail-fixture.js";
 import { createPostgresTestDatabase } from "../../scripts/sandbox/postgres-test.js";
 import { calculateAccountBalances } from "../../shared/balances.js";
 import { calculateCreditCardSummary } from "../../shared/cards.js";
@@ -26,9 +27,7 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   vi.restoreAllMocks();
-  await fixture.pool.query(
-    "TRUNCATE ingestion_events,records,accounts,credit_cards,goals,settings,exchange_rates,merchants CASCADE",
-  );
+  await resetMailFixture(fixture, "keep");
   await fixture.pool.query(
     "INSERT INTO accounts(id,name,type,currency,initial_balance,color,icon) VALUES($1,'Test','bank','UYU',500,'blue','bank')",
     [accountId],
