@@ -1,0 +1,9 @@
+.env*
+.local-wallet
+docs
+*.log
+dist
+mail-service/bank-account-targets.json
+playwright-report
+test-results
+*.tsbuildinfo

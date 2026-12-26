@@ -58,13 +58,11 @@ todavía usan el JSON. El respaldo completo incluye los ajustes guardados en Wal
 }
 ```
 
-Los números del ejemplo son ficticios. `bank-account-targets.json` contiene los mapeos
-personales verificados: débito Visa `****9986` → Banco (UYU), origen `****1440` → Banco (UYU)
-y `****1431` → Ahorros itau (USD).
-Para aplicarlos, combinar sus objetos `bankAccounts` y `debitCards` con los de la propiedad
-de Apps Script `WALLET_TARGETS_JSON`, conservando `cards`, `defaultAccountId` y los demás
-mapeos existentes. También se pueden definir referencias específicas por moneda en esa
-propiedad. El script consume la configuración de la propiedad, sin leer archivos remotos.
+Todos los ejemplos son ficticios. Usá `bank-account-targets.example.json` para ver el formato.
+Guardá los valores reales únicamente en la propiedad de Apps Script `WALLET_TARGETS_JSON`.
+Al combinar `bankAccounts` y `debitCards`, conservá `cards`, `defaultAccountId` y los otros destinos.
+El archivo privado local `bank-account-targets.json` queda excluido de Git y del despliegue.
+El script solo lee sus propiedades.
 
 En `debitCards`, la referencia son los últimos cuatro
 dígitos de la tarjeta de débito. En `bankAccounts`, la cuenta origen usa los últimos cuatro
@@ -90,7 +88,7 @@ También se reconoce el asunto exacto `Pago realizado` del mismo remitente Itaú
 confirma que el pago fue realizado con éxito e incluye origen, importe/moneda y destinatario.
 Se registra como salida bancaria con método transferencia, usando `bankAccounts` para el origen
 y sin generar actividad de tarjeta. La nota conserva el detalle original, por ejemplo
-`Payment to: SISTARBANC · UYU 1050.55 · from ****1440`.
+`Payment to: SISTARBANC · UYU 1050.55 · from ****9073`.
 Un origen sin mapear queda para revisión. Un aviso reconocido incompleto o un importe ambiguo
 permanece pendiente y sin leer. Las notificaciones ya archivadas como procesadas no se reimportan
 automáticamente; el nuevo formato se aplica a los mensajes que el script encuentre pendientes.

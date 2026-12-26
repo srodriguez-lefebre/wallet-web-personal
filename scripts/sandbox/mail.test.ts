@@ -25,7 +25,7 @@ const transfer: SimulatedMessage = {
 const payment: SimulatedMessage = {
   ...credit,
   subject: "Pago realizado",
-  body: "Pago realizado.\nTu pago fue realizado con éxito. Siguen los detalles del mismo:\nCuenta origen terminada en ...1440.\nMonto: $ 1050.55.\nPago a SISTARBANC.\nSi no fuiste tú comunícate al 1784.",
+  body: "Pago realizado.\nTu pago fue realizado con éxito. Siguen los detalles del mismo:\nCuenta origen terminada en ...9073.\nMonto: $ 1050.55.\nPago a SISTARBANC.\nSi no fuiste tú comunícate al 1784.",
 };
 const ignored: SimulatedMessage = {
   ...credit,
@@ -47,28 +47,28 @@ function mail(...messages: SimulatedMessage[]): MailRunInput {
   return value;
 }
 
-test("personal Visa debit 9986 is routed to Banco using the configured debit map", () => {
+test("sample Visa debit 9071 is routed to Banco using the configured debit map", () => {
   const value = mail({
     ...debit,
     subject: "Aviso de consumo aprobado con tarjeta de débito",
-    body: "Se aprobo un consumo de su tarjeta Visa terminada en 9986. Realizado en MERPAGO*CABIFY2644ILTVIS3 Monto: 257.60 Pesos. Si no fuiste tú comunícate al 1784.",
+    body: "Se aprobo un consumo de su tarjeta Visa terminada en 9071. Realizado en MERPAGO*TESTSHOP23 Monto: 257.60 Pesos. Si no fuiste tú comunícate al 1784.",
   });
-  const personalTargets = JSON.parse(
-    readFileSync(new URL("../../mail-service/bank-account-targets.json", import.meta.url), "utf8"),
+  const sampleTargets = JSON.parse(
+    readFileSync(new URL("../../mail-service/bank-account-targets.example.json", import.meta.url), "utf8"),
   );
-  value.targets = { ...value.targets, ...personalTargets, defaultAccountId: "must-not-use" };
+  value.targets = { ...value.targets, ...sampleTargets, defaultAccountId: "must-not-use" };
   const result = runMailAutomation(value, ok);
   expect(result.deliveries).toHaveLength(1);
   expect(result.deliveries[0]!.payload).toMatchObject({
     transaction: {
       source: "itau_debit_card",
       paymentType: "debit",
-      cardNumber: "****9986",
+      cardNumber: "****9071",
       amount: 257.6,
       currency: "UYU",
-      merchantRaw: "MERPAGO*CABIFY2644ILTVIS3",
+      merchantRaw: "MERPAGO*TESTSHOP23",
     },
-    destination: { accountId: "da81224b-90f3-4413-aa96-46197d6d31e9" },
+    destination: { accountId: "00000000-0000-4000-8000-000000000071" },
   });
   expect(result.threads[0]!.labels).toEqual(["Wallet/Procesado"]);
 });
@@ -84,8 +84,8 @@ test.each([
   (raw, amount, currency) => {
     const value = mail({ ...payment, body: payment.body.replace("$ 1050.55.", String(raw)) });
     value.targets.bankAccounts = {
-      "1440": { accountId: "fallback" },
-      [`1440:${currency}`]: { accountId: "origin" },
+      "9073": { accountId: "fallback" },
+      [`9073:${currency}`]: { accountId: "origin" },
     };
     value.targets.defaultAccountId = "must-not-use";
     const result = runMailAutomation(value, ok);
@@ -97,7 +97,7 @@ test.each([
         paymentType: "transfer",
         amount,
         currency,
-        accountNumber: "****1440",
+        accountNumber: "****9073",
         merchantRaw: "SISTARBANC",
       },
       destination: { accountId: "origin" },
@@ -111,37 +111,37 @@ test("Pago realizado preserves payee punctuation and Gmail bold formatting", () 
   const value = mail({
     ...payment,
     body: payment.body
-      .replace("...1440.", "...*1440*.")
+      .replace("...9073.", "...*9073*.")
       .replace("Pago a SISTARBANC.", "Pago a *TEST*PAYMENT GATEWAY*."),
   });
   expect(runMailAutomation(value, ok).deliveries[0]!.payload).toMatchObject({
-    transaction: { accountNumber: "****1440", merchantRaw: "TEST*PAYMENT GATEWAY" },
+    transaction: { accountNumber: "****9073", merchantRaw: "TEST*PAYMENT GATEWAY" },
   });
 });
 
-test("Pago realizado uses the existing personal savings origin configuration", () => {
+test("Pago realizado uses the existing sample savings origin configuration", () => {
   const value = mail({
     ...payment,
-    body: payment.body.replace("1440", "1431").replace("$ 1050.55.", "USD 15.20."),
+    body: payment.body.replace("9073", "9072").replace("$ 1050.55.", "USD 15.20."),
   });
   value.targets.bankAccounts = JSON.parse(
-    readFileSync(new URL("../../mail-service/bank-account-targets.json", import.meta.url), "utf8"),
+    readFileSync(new URL("../../mail-service/bank-account-targets.example.json", import.meta.url), "utf8"),
   ).bankAccounts;
   expect(runMailAutomation(value, ok).deliveries[0]!.payload).toMatchObject({
-    destination: { accountId: "86b72caa-9e03-4afa-af9f-40af2b98f008" },
+    destination: { accountId: "00000000-0000-4000-8000-000000000072" },
   });
 });
 
 test("Pago realizado with an unknown origin never falls back to a card or default account", () => {
-  const value = mail({ ...payment, body: payment.body.replace("1440", "9999") });
+  const value = mail({ ...payment, body: payment.body.replace("9073", "9999") });
   value.targets.defaultAccountId = "must-not-use";
   value.targets.cards["9999"] = { accountId: "must-not-use", creditCardId: "must-not-use" };
   expect(runMailAutomation(value, ok).deliveries[0]!.payload).toMatchObject({ destination: {} });
 });
 
 test.each([
-  payment.body.replace("Cuenta origen terminada en ...1440.", ""),
-  payment.body.replace("1440", "12345"),
+  payment.body.replace("Cuenta origen terminada en ...9073.", ""),
+  payment.body.replace("9073", "12345"),
   payment.body.replace("Monto: $ 1050.55.", ""),
   payment.body.replace("$ 1050.55.", "1050.55."),
   payment.body.replace("$ 1050.55.", "UYU 10 USD."),
@@ -355,10 +355,10 @@ test("unknown transfer account references never match cards or default account",
 });
 
 test.each([
-  ["1440", "UYU", "da81224b-90f3-4413-aa96-46197d6d31e9"],
-  ["1431", "USD", "86b72caa-9e03-4afa-af9f-40af2b98f008"],
+  ["9073", "UYU", "00000000-0000-4000-8000-000000000071"],
+  ["9072", "USD", "00000000-0000-4000-8000-000000000072"],
 ])(
-  "personal transfer origin %s uses its configured Wallet account",
+  "sample transfer origin %s uses its configured Wallet account",
   (origin, currency, accountId) => {
     const value = mail({
       ...transfer,
@@ -366,7 +366,7 @@ test.each([
     });
     value.targets.bankAccounts = JSON.parse(
       readFileSync(
-        new URL("../../mail-service/bank-account-targets.json", import.meta.url),
+        new URL("../../mail-service/bank-account-targets.example.json", import.meta.url),
         "utf8",
       ),
     ).bankAccounts;
@@ -387,10 +387,10 @@ test.each([
 );
 
 test("currency-specific origin configuration takes precedence without losing destination mappings", () => {
-  const value = mail({ ...transfer, body: transfer.body.replace("****1357", "****1440") });
+  const value = mail({ ...transfer, body: transfer.body.replace("****1357", "****9073") });
   value.targets.bankAccounts = {
-    "1440": { accountId: "fallback-source" },
-    "1440:USD": { accountId: "explicit-source" },
+    "9073": { accountId: "fallback-source" },
+    "9073:USD": { accountId: "explicit-source" },
     "ITAU:9876540:USD": { accountId: "explicit-destination" },
   };
   expect(runMailAutomation(value, ok).deliveries[0]!.payload).toMatchObject({

@@ -28,3 +28,8 @@ AGENTS.md
 
 # Local sandbox database, personal snapshots and simulated mailbox
 .local-wallet/
+
+# Private bank mapping and browser reports
+mail-service/bank-account-targets.json
+playwright-report/
+test-results/

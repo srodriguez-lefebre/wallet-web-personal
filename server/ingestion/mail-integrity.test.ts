@@ -562,7 +562,7 @@ test("the Itau mail flow preserves leading destination zeroes and records an out
     {
       ingestUrl: "http://wallet.local/api/ingest/mail/transactions",
       ingestToken: "test-only",
-      targets: { cards: {}, bankAccounts: { "1440": { accountId } } },
+      targets: { cards: {}, bankAccounts: { "9073": { accountId } } },
       threads: [
         {
           id: "transfer-thread",
@@ -573,7 +573,7 @@ test("the Itau mail flow preserves leading destination zeroes and records an out
               subject: "Aviso transferencia realizada",
               from: "Itaú Comunicaciones <comunicaciones@itau.com.uy>",
               date: "2026-02-01T12:00:00Z",
-              body: "Transferencia realizada desde la cuenta *****1440*\nImporte: *630.00 $*\nCuenta destino: *0123929*\nBanco/Institución destino: *Banco Itau*",
+              body: "Transferencia realizada desde la cuenta *****9073*\nImporte: *630.00 $*\nCuenta destino: *0123929*\nBanco/Institución destino: *Banco Itau*",
             },
           ],
         },
@@ -606,7 +606,7 @@ test.each([true, false])(
       {
         ingestUrl: "http://wallet.local/api/ingest/mail/transactions",
         ingestToken: "test-only",
-        targets: { cards: {}, bankAccounts: mapped ? { "1440": { accountId } } : {} },
+        targets: { cards: {}, bankAccounts: mapped ? { "9073": { accountId } } : {} },
         threads: [
           {
             id: "payment-thread",
@@ -617,7 +617,7 @@ test.each([true, false])(
                 subject: "Pago realizado",
                 from: "Itaú Comunicaciones <comunicaciones@itau.com.uy>",
                 date: "2026-02-01T12:00:00Z",
-                body: "Tu pago fue realizado con éxito.\nCuenta origen terminada en ...1440.\nMonto: $ 1050.55.\nPago a SISTARBANC.",
+                body: "Tu pago fue realizado con éxito.\nCuenta origen terminada en ...9073.\nMonto: $ 1050.55.\nPago a SISTARBANC.",
               },
             ],
           },
@@ -643,7 +643,7 @@ test.each([true, false])(
     });
     expect(dataset.records[0]!.accountId).toBe(mapped ? accountId : undefined);
     expect(dataset.records[0]!.note).toContain(
-      "Payment to: SISTARBANC · UYU 1050.55 · from ****1440",
+      "Payment to: SISTARBANC · UYU 1050.55 · from ****9073",
     );
     expect(calculateAccountBalances(dataset, new Date())[0]!.totalBalance).toBeCloseTo(
       mapped ? -550.55 : 500,
