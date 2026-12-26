@@ -93,31 +93,96 @@ reciben la DB como primer argumento. El router crea como máximo un cliente por
 request y rechaza cuerpos de unlock inválidos antes de consultar la base. El
 límite de desbloqueo conserva cinco fallos por IP y agrega veinte globales por
 ventana de quince minutos. Un desbloqueo válido no borra el contador global.
-El perfil por defecto conserva el formato y las sesiones existentes. La baseline
-aditiva `0022` prepara el esquema; la revocación y nuevos soft deletes siguen sin
-activar.
+El perfil por defecto conserva el formato y las sesiones existentes. La revocación
+remota sigue desactivada. El archivo financiero está activo de forma independiente.
 
 ## Cuotas de tarjeta
 
-Antes de publicar esta versión hay que verificar el preflight y aplicar, con autorización,
-`0027_card_installments`. Los reportes requieren la vista `spending_records`. La migración
-agrega metadatos opcionales a los movimientos de tarjeta y conserva las compras existentes.
+La migración `0027_card_installments` agrega metadatos de cuotas y la vista
+`spending_records`. La 0028 protege compras pagadas y guarda las condiciones del ciclo.
 
-En Records o en los movimientos de una tarjeta activa, elegí **Set installments** sobre una
-compra guardada por su importe total. Verificá la moneda y el total del aviso antes de
-dividirlo. Elegí de 2 a 60 cuotas sin intereses y el cierre de inicio. El cronograma muestra
-los vencimientos. Los centésimos sobrantes se distribuyen entre las últimas cuotas.
+- Abrí **Records** y creá o editá el gasto por el importe total. Elegí la tarjeta y tocá el
+  calendario junto a **Payment type**. El indicador **Installments** aparece al pasar el
+  cursor o enfocar el botón. Elegí de 2 a 60 cuotas sin intereses y el primer cierre.
+- **Use schedule** copia el plan al borrador. Podés corregir el importe antes de guardar.
+  El servidor comprueba el cierre esperado y guarda la compra y el plan en un solo lote.
+  Los centésimos sobrantes se distribuyen entre las últimas cuotas.
+- El filtro **Installments** busca en todo el período. El indicador **1/3 paid** expresa
+  cuántas cuotas están totalmente cubiertas. El cronograma muestra también pagos parciales.
+  Desde el resumen, el detalle resalta el número de cuota imputado y conserva el acceso
+  a la compra original. **Manual plans** es un contador independiente.
+- Una compra usa todo el límite desde el inicio. Los reportes permiten comparar el total
+  en la fecha de compra con la suma correspondiente al cierre. El disponible bancario
+  respeta el impacto original y evita volver a descontar un importe ya reservado.
+- Para reprogramar un plan sin pagos abrí el indicador. **Switch to one charge** y luego
+  **Restore single charge** lo devuelven a un cargo único. Se conservan el importe y la
+  compra. No se redistribuyen cuotas con pagos o devoluciones. Anulá un pago únicamente
+  si corresponde al hecho real. Para un plan ya pagado en parte no hay un reembolso automático.
+- Las tarjetas previas a 0028 conservan UTC. Al crear una tarjeta se puede usar
+  `America/Montevideo`. Los cambios de regla conservan los cierres y vencimientos ya
+  pactados. Dos estados con el mismo cierre pueden tener vencimientos distintos.
+  Revisá el calendario antes de confirmar si el banco imputa la compra al cierre siguiente.
 
-La compra conserva su identidad en Records y consume el límite completo. Las cuotas usan
-los pagos del estado de cuenta. La reserva bancaria de una compra vinculada se conserva.
-Dashboard y presupuestos usan el cierre para las compras de Records. Analytics también
-permite usar la fecha original. Los consumos exclusivos de Cards siguen fuera de Records.
+## Saldos, deudas y metas
 
-Para corregir un plan, abrí su etiqueta y cambiá el plazo o elegí **Switch to one charge**.
-Los pagos en los estados involucrados y las devoluciones impiden redistribuir la compra.
-Para devolver una compra sin pagos, primero restaurá el cargo único. No se admiten
-devoluciones automáticas de planes ya pagados en parte. El respaldo incluye el cronograma
-en `creditCardRecords`. Los planes de Investments permanecen independientes.
+**Accounts** separa disponible a la fecha, reservas y proyección. Una fecha futura se
+incluye en la proyección y pasa al saldo efectivo al llegar el día. Una transferencia
+o pago en la misma moneda requiere importes equivalentes. Para otra moneda se usa una
+conversión válida o se deja explícito que está pendiente. El alta, la edición y la
+importación aplican estos controles.
+
+Cuando una deuda tiene pagos, conserva su moneda y dirección. El cambio de saldo requiere
+un motivo. **History** muestra el saldo anterior, el nuevo, el motivo y la fecha junto con
+el acceso a sus movimientos. Pausar suspende los avisos y permite pagos voluntarios. Un
+intento anulado queda identificado y no vuelve a debitar al reintentarlo.
+
+En **Goals → Edit goals** se puede marcar **Also link existing expenses in this range**.
+La vista previa cuenta los gastos elegibles y devuelve una huella de la selección. Confirmar
+guarda la regla y los vínculos juntos. Si los gastos cambiaron hay que revisar el nuevo
+conteo. Se respetan vínculos anteriores y fondos ya reservados. Cancelar la confirmación
+conserva el borrador y no escribe.
+
+## Archivo y recuperación
+
+**Settings → Archive** reúne las bajas por fecha y tipo. Los datos se recuperan con sus
+identificadores originales. Si una dependencia ya no está disponible, resolvé primero el
+motivo que indica la fila. La consulta también informa cuántas referencias históricas de
+deuda no tienen un padre localizable, sin intentar asignarlas a otra deuda.
+
+| Elemento                           | Al archivar o anular                                                       | Al recuperar                                                                                 |
+| ---------------------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Cuentas, tarjetas y etiquetas      | Salen de los selectores activos. Se conserva el historial.                 | Se validan las referencias y posibles conflictos de nombre.                                  |
+| Categorías                         | La vista previa informa las reasignaciones o la fusión del árbol.          | La recuperación no deshace reasignaciones ni una fusión.                                     |
+| Deudas                             | Se conserva la relación con sus pagos.                                     | Vuelven a contar en los totales correspondientes.                                            |
+| Reglas recurrentes                 | Dejan de generar deuda.                                                    | Vuelven pausadas para revisar las fechas.                                                    |
+| Metas y presupuestos               | Archivar una meta libera los fondos y archiva sus presupuestos asociados.  | Se recuperan por separado. Las reservas liberadas no se recrean.                             |
+| Inversiones y planes manuales      | Se conservan los importes y el progreso.                                   | La fila vuelve a la vista.                                                                   |
+| Movimientos                        | Se excluyen de los cálculos activos.                                       | Solo se permite la recuperación individual si no requiere reproducir operaciones vinculadas. |
+| Consumos y devoluciones de tarjeta | Se valida la relación con pagos, devoluciones y registros de Wallet.       | Solo se recuperan movimientos independientes elegibles.                                      |
+| Pagos de tarjeta                   | **Void** conserva el comprobante, la clave del intento y las asignaciones. | Se validan el estado de cuenta y el saldo disponible antes de reponer el mismo pago.         |
+
+La eliminación de plantillas, los reemplazos explícitos de conjuntos de vínculos y la
+limpieza de datos operativos temporales son diferentes del archivo financiero. Restaurar
+un respaldo completo sí reemplaza los datos de la billetera y requiere confirmación.
+
+## Respaldos por partes
+
+En **Data → JSON backup**, la descarga comprueba la huella del conjunto, el tamaño y el
+formato. Si los datos cambian durante la exportación se pide reiniciar la descarga. El
+recibo local indica qué se preparó. Comprobá que el archivo se guardó efectivamente y
+protegelo como información financiera privada. El JSON descargado está en texto claro.
+
+La restauración admite hasta 32 MiB de JSON y valida el contenido antes de habilitar
+**Restore confirmed backup**. La casilla de reemplazo es obligatoria. El navegador
+comprime y cifra la carga. Las partes quedan asociadas a la sesión en
+`wallet_transfer_parts` y vencen a los 30 minutos. Se limpian al procesar nuevas cargas.
+La clave se envía al confirmar el conjunto. El servidor verifica las partes, la huella,
+las referencias y los cronogramas antes de reemplazar la base en una transacción.
+
+Una carga incompleta o vencida no reemplaza la billetera. Volvé a seleccionar el archivo
+si se interrumpió la transferencia. Conservá el respaldo actual antes de reemplazarlo.
+El comprobante de éxito incluye cantidades y huella. Las partes y los contadores de acceso
+son operativos y quedan fuera del JSON.
 
 ## Tipos de categoría
 
@@ -201,6 +266,34 @@ por ejecución corre en un proceso hijo y contiene una plantilla migrada; cada a
 sintética independiente. PGlite sigue cubriendo el sandbox. No se conecta Neon
 ni se leen credenciales productivas. Las pruebas de providers usan Testing
 Library con jsdom; otras pruebas de vistas conservan temporalmente el renderer.
+
+## Pruebas de navegador
+
+La suite Playwright usa el build de producción local o el servidor de desarrollo, el
+router real, PostgreSQL en memoria y un buzón simulado. El host es `127.0.0.1:4175`.
+El puerto tiene que estar libre. Las pruebas comprueban la marca de datos sintéticos
+antes de escribir. El servidor cierra al terminar y se conservan capturas de fallos
+en `test-results/`, fuera de Git y del despliegue.
+
+```powershell
+npm ci
+npm run check
+npx playwright install chromium
+$env:WALLET_TEST_DIST="1"
+npm run test:e2e
+Remove-Item Env:WALLET_TEST_DIST
+```
+
+En Windows también se puede usar Chrome instalado en su ubicación habitual. Sin
+`WALLET_TEST_DIST` se usa Vite y se omiten solo los casos que miden archivos del build.
+CI comprueba la revisión y la huella del archivo principal y ejecuta los recorridos
+con Chromium. Incluyen edición en cuotas, pagos, archivo, regreso a un reporte,
+carga de respaldos, bloqueo entre pestañas, metas y avisos desconocidos. Las pruebas
+de accesibilidad usan axe en los dos temas y verifican también foco y anchos móviles.
+
+Para diagnosticar demoras de PostgreSQL embebido, ejecutá `npm test -- --reporter=verbose`
+con `WALLET_TEST_PROFILE=1` y repetí con `WALLET_TEST_WORKERS=1` para comparar. El modo
+normal conserva dos workers. No reutilices bases inicializadas entre corridas.
 
 ## Setup Local
 
@@ -319,44 +412,83 @@ npx vercel dev --listen 3001
 El CLI puede pedir login la primera vez. Una vez levantado, entrar a
 `http://localhost:3001` y desbloquear con `API_TOKEN`.
 
-## Tarjetas de credito
+## Tarjetas de crédito
 
-Las fechas de compras y pagos se presentan en la zona local del navegador,
-igual que en Movimientos. Las fechas sin hora conservan su día de calendario.
-Tarjetas separa el ciclo abierto de los estados cerrados con saldo pendiente;
-cada vencimiento pendiente abre su estado exacto. El saldo total se identifica
-como Outstanding y no se confunde con un vencimiento del ciclo abierto.
+Cada tarjeta tiene una moneda de límite y una regla de cierre. La fecha de un gasto
+sin cuotas usa el calendario del navegador. Para un plan por cierre se usa el día
+de facturación pactado, aunque consultes desde otra zona. Las nuevas compras pueden
+usar una regla distinta de la de los estados anteriores. Se puede superar el límite
+con advertencia. Un pago sin estado asignado conserva su impacto bancario y se
+identifica como crédito sin imputar, sin saldar cuotas arbitrariamente.
 
-La vista `/cards` administra tarjetas con un unico limite y moneda de limite,
-dias fijos de cierre y vencimiento. Sus consumos se registran sin afectar una
-cuenta bancaria, conservan la moneda original y guardan la conversion usada para
-consumir el limite. Cada consumo requiere categoria.
+`GET /api/cards/summaries` devuelve el resumen agrupado. `GET /api/cards/{id}/activity`
+pagina compras y pagos sin recortar los totales. La primera página devuelve el resumen y
+la proyección. Las siguientes usan `view=history` para traer solo las filas y su avance.
+La consulta completa sigue disponible por defecto. `GET /api/cards/{id}/schedule`
+resuelve el plan de una sola compra. El gráfico de consumo tiene reintento local.
+Para los avisos bancarios consultá la [guía de correo](mail-service/README.md).
 
-Los pagos pueden ser externos o descontarse de una cuenta. Un pago reduce la
-deuda y el limite utilizado; cuando se elige una cuenta tambien reduce su saldo.
-Superar el limite muestra una advertencia, pero no bloquea el movimiento.
+## Destino de producción
 
-Antes de usar esta funcionalidad contra una base existente, aplicar las migraciones
-con `npm run db:migrate`. Las migraciones son aditivas y no convierten
-automaticamente cuentas antiguas de tipo `credit_card`, porque no contienen el
-limite, los ultimos cuatro digitos ni las fechas necesarias.
+`vercel.json` fija `npm run build:vercel`, un único router, las reescrituras de
+`/api/*` y el límite de 60 segundos. El proyecto necesita `DATABASE_URL`, `API_TOKEN`
+y un `SESSION_SECRET` independiente. Para importar correo también necesita
+`INGEST_API_TOKEN`. El script de build comprueba el destino antes de compilar en
+producción y obtiene la revisión de Git. No cambia la configuración remota.
 
-## Deploy
+Para una instalación propia, usá primero una base nueva y comprobá el host y el nombre
+de base en el panel del proveedor. En tu copia, reemplazá únicamente la constante
+`fingerprint` de `scripts/production-target.ts` por la huella de tu destino confirmado.
+El siguiente comando local solo calcula esa huella. No publica ninguna URL. Comprobá que
+la terminal no herede otra `DATABASE_URL`, ya que tiene prioridad sobre el archivo.
 
-La migración `0026_card_mail_settings` habilita **Bank notices** en Cards. El
-backend puede servir la versión anterior de la base mientras la migración
-está pendiente. Para el alta de una tarjeta y la transición de un mapeo
-existente, ver [la guía de avisos](mail-service/README.md#configurar-avisos-de-crédito-en-wallet).
+```powershell
+node --env-file=.env.local --import tsx --input-type=module -e "import {productionTargetFingerprint} from './scripts/production-target.ts'; console.log(productionTargetFingerprint(process.env.DATABASE_URL))"
+```
 
-Para Vercel:
+La huella combina host sin el sufijo del pooler y ruta de base. Cambiarla en una
+instalación existente requiere confirmar por separado la identidad de la base.
+Una discrepancia detiene el despliegue. No la sustituyas por la del entorno que acaba
+de fallar. En una base vacía, aplicá las migraciones completas con `npm run db:migrate`
+usando el entorno de destino. El procedimiento siguiente es para una base ya en 0027.
 
-- Configurar `DATABASE_URL`.
-- Configurar `API_TOKEN`.
-- Configurar `SESSION_SECRET` con un valor distinto de `API_TOKEN`.
-- Configurar `INGEST_API_TOKEN` si se usa la automatización de correo.
-- Deployar el repo.
+## Migración 0028 y publicación
 
-Neon Auth no es necesario para esta version. Neon se usa como PostgreSQL.
+1. Verificá el respaldo recuperable y las pruebas, incluido `npm run db:check`.
+   El chequeo reconstruye el snapshot de Drizzle en memoria y detecta SQL
+   adicional. `0026_card_mail_settings` habilita los avisos de tarjeta y 0027 agrega cuotas.
+2. Ejecutá la primera comprobación, que es de solo lectura. Para avanzar deben ser
+   verdaderos `targetVerified`, `databaseMatchesConfiguredPath` e `integrityReadyToApply`,
+   y `pendingMigrations` debe contener únicamente `0028_wallet_integrity`.
+3. Solo con autorización de migración ejecutá la segunda línea. El aplicador bloquea y
+   compara el journal, ejecuta el DDL en un lote y verifica el resultado. No repara
+   movimientos ni elimina filas históricas.
+4. Repetí el preflight. Exigí `integritySchemaReady`, `baselineAlreadyApplied` y
+   `pendingMigrations` vacío. Si se pierde la respuesta comprobá primero el estado.
+   El aplicador reconoce una migración completa y se detiene ante un estado intermedio.
+
+```powershell
+npm run db:preflight -- --production --env-file .env.local
+npm run db:migrate:integrity -- --production --apply --env-file .env.local
+npm run db:preflight -- --production --env-file .env.local
+```
+
+La FK `records.debt_id` usa `NOT VALID` para conservar las referencias antiguas y controlar
+las nuevas. Una restauración puede conservar un identificador huérfano en `legacy_debt_id`
+sin inventar un padre. La migración agrega controles sobre compras pagadas e importes,
+zonas y reglas de facturación, historial de ajustes, preferencias de clasificación y
+almacenamiento temporal de respaldos. No activa la revocación de sesiones.
+
+Publicá la revisión probada de `main` con el proyecto Vercel vinculado. CI y la compilación
+de producción generan `/version.json` con `commit`, `entry` y `sha256` del JavaScript de
+entrada. Cuando Vercel indique que la revisión está lista, ejecutá `npm run release:verify`
+desde ese mismo commit. Se comprueban el manifiesto, la carga real del archivo en la página,
+su huella y el router público sin enviar credenciales. El origen se fija en
+`scripts/verify-deployment.ts` para evitar enviar peticiones a un destino arbitrario. Sin sesión,
+`/api/health` y `/api/records/<uuid>` deben devolver 401 y una ruta desconocida de
+`/api/` debe devolver 404. Exigí respuesta JSON y `X-Request-Id`. Ante una regresión,
+conservá la base y desplegá una revisión compatible con 0028. Una versión que desconoce
+las anulaciones y el índice de vencimientos puede interpretar mal los pagos.
 
 ## API
 
@@ -442,12 +574,17 @@ que usa para deduplicar correos. Fusionar traslada las reglas al destino.
 El uso por categoría cuenta referencias guardadas, incluidas las archivadas,
 para anticipar el alcance de la operación.
 
+**Settings → Mail classification → Use local rules only** evita enviar nuevos comercios
+al clasificador externo. Siguen funcionando las reglas, las correcciones y la cola manual.
+El servicio de cotizaciones opera por separado. Si falta la clave de OpenAI, la pantalla
+lo indica y los gastos sin resolver quedan en revisión.
+
 El clasificador usa `gpt-6-luna` por defecto, con razonamiento `none`, hasta 256
 tokens de salida y un presupuesto de 10 segundos para la llamada completa.
 `OPENAI_MODEL` permite elegir otro modelo. Revisar cualquier valor anterior
 configurado al publicar una versión que deba usar Luna.
 
-El prompt versionado recibe el descriptor del comercio y las categorías que en ese
+El prompt versionado recibe un descriptor depurado del comercio y las categorías que en ese
 momento están activas, son de gasto o mixtas y no tienen subcategorías activas.
 Las categorías de una base anterior a `0024` siguen disponibles si aún no tienen
 tipo. La respuesta estructurada devuelve una categoría de la lista o un motivo
@@ -526,12 +663,11 @@ explícitas; los reportes actuales consumen los agregados del servidor.
 La migración `0022_repository_baseline` agrega índices, singleton de settings,
 metadatos y columnas de archivo. No borra ni transforma importes y conserva
 `goal_reservations`. Rechaza settings duplicados antes del DDL; no los reconcilia
-automáticamente. La activación de los nuevos soft deletes, unicidad de tags
-activos y FK de deudas se prepara para el siguiente paquete, cuando esta versión
-ya sea un destino de rollback capaz de leer archivos. No aplicar FK sobre
-referencias antiguas sin diagnóstico ni ejecutar drops sobre datos reales.
+automáticamente. La 0028 protege referencias nuevas sin validar ni modificar los registros
+huérfanos anteriores. No eliminar la tabla histórica `goal_reservations`.
 
-Antes de aplicar 0022, verificar destino, journal y recuperación sintética:
+Para estudiar una base anterior fuera de producción, verificá el destino y el journal antes
+de decidir el plan de actualización. Estas comprobaciones no aplican DDL remoto.
 
 ```bash
 npm run db:preflight -- --env-file .env.local --expected-endpoint-sha256 <huella-verificada>
@@ -635,7 +771,7 @@ El 15 de noviembre de 2026 se cotejaron los tres archivos `.gs` guardados en
 Activadores se verificó que `processPendingEmails` seguía activo como activador
 basado en tiempo. La comprobación fue de solo lectura.
 
-Para futuras actualizaciones, verificar el backend desplegado y guardar un respaldo
+Para actualizar, verificar el backend desplegado y guardar un respaldo
 del proyecto correcto antes de copiar los archivos `.gs` versionados. El sandbox
 ejecuta esos archivos sin acceder a Gmail.
 

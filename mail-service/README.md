@@ -102,15 +102,26 @@ cuatro dígitos; la nota conserva banco y cuenta destino completos, por ejemplo
 El parser admite los saltos de línea y los asteriscos de negrita que Gmail agrega al convertir
 los avisos de Itaú a texto plano, conservando los asteriscos del nombre del comercio.
 
-Crear un trigger periódico para `processPendingEmails`. Cada mensaje ingresado con respuesta
-2xx o sin formato soportado se marca leído. Los mensajes no soportados, incluidas devoluciones
-y avisos de pago de tarjeta recibido, se completan sin crear movimientos: esos eventos todavía no se importan.
-Un aviso financiero reconocido pero incompleto, un importe mal formado (agrupaciones incorrectas
-o más de dos decimales), una excepción o una respuesta HTTP fallida
-conserva el thread pendiente y no marca leído ese mensaje. El script solo mueve el thread de
-`Wallet/Pendiente` a `Wallet/Procesado` cuando todos sus mensajes terminan correctamente.
-Reintentar vuelve a enviar consumos anteriores con la misma clave `gmail:<fuente>:<messageId>`;
-la API debe devolver duplicados como 2xx y no crear nuevos movimientos.
+Usá un solo activador periódico de `processPendingEmails`. Cada ejecución informa el
+total de entregas, descartes conocidos, pendientes de revisión y reintentos. Los logs por
+mensaje contienen un identificador de diagnóstico, tipo, estado y duración.
+
+- Una entrega válida requiere JSON con `error: null` y un estado reconocido. Un 201
+  admite `created` o `needs_review`. Un 200 admite `already_processed`, `duplicate`
+  o `ignored`. HTML, una respuesta incompleta y errores técnicos conservan el aviso
+  sin leer en `Wallet/Pendiente`.
+- Un formato desconocido del remitente bancario queda sin leer en `Wallet/Revisar`.
+  Revisá el mensaje y el movimiento antes de reponer `Wallet/Pendiente`. Un boletín
+  reconocido sin señales de compra, una devolución conocida o un pago recibido se
+  pueden descartar sin crear movimientos.
+- En un hilo mixto, una entrega confirmada marca leído solo ese mensaje. Un error
+  técnico mantiene el hilo pendiente. Si además hay un aviso por revisar se conserva
+  esa etiqueta. `Wallet/Procesado` se reserva para los hilos resueltos.
+- El reintento usa la misma clave `gmail:<fuente>:<messageId>`. Un duplicado confirmado
+  no crea otra compra. Una línea explícita como `Cuotas: 6` o `Cantidad de cuotas: 6`
+  puede proponer un plazo de 2 a 60 en una compra de crédito. Verificá si se informó el
+  importe total antes de usar el calendario de **Payment type**. Las líneas de cuota
+  individual o los datos ambiguos no crean planes automáticamente.
 
 La búsqueda incluye todos los threads pendientes, sin límite de antigüedad ni exclusión de
 `Wallet/Procesado`. Esto permite procesar mensajes nuevos de un thread que conserva esa etiqueta.

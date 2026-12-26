@@ -19,27 +19,19 @@
 </p>
 
 <p align="center">
-  <img src="assets/readme/dashboard.webp" width="920" alt="Dashboard con balance, ingresos, gastos, flujo de caja, evolución del saldo y gastos por categoría" />
+  <img src="assets/readme/dashboard.webp" width="920" alt="Inicio con saldo de hoy, gastos del mes, próximos vencimientos y movimientos recientes" />
 </p>
 
 ---
 
 ## ¿Por qué otra wallet?
 
-Las apps de finanzas personales te piden la clave del banco, viven de tus datos o desaparecen
-con un cambio de modelo de negocio. Esta no:
+Wallet reúne en un mismo lugar lo que tenés hoy, lo que vence y lo que ya reservaste.
 
-- **Es tuya y de nadie más.** Un solo usuario, un token, tu propia base PostgreSQL. No hay
-  registro, no hay terceros mirando tus movimientos.
-- **Entra sola.** Los avisos que el banco manda por correo se convierten en movimientos sin que
-  escribas nada. Lo que no se puede resolver con certeza queda marcado para revisar; nunca se
-  inventa una categoría ni una cotización.
-- **Entiende varias monedas.** Pesos, dólares, euros, reales y pesos argentinos. Cada movimiento
-  congela la cotización del día para que el historial no cambie cuando cambia el dólar.
-- **Entra en los planes gratis.** Una Serverless Function en Vercel y una base en Neon alcanzan
-  de sobra para el uso de una persona.
-- **No pierde historial.** Nada se borra de verdad: cuentas, tarjetas, categorías y movimientos
-  se archivan y siguen contando donde corresponde.
+- **Una sola persona.** Usás tu propia base PostgreSQL y un token personal.
+- **Avisos del banco.** Wallet procesa las compras reconocidas y conserva lo que falta revisar. Podés usar solo tus reglas para clasificar comercios.
+- **Varias monedas.** Cada movimiento conserva su cotización. Las conversiones sin resolver quedan identificadas.
+- **Historial recuperable.** Podés archivar una deuda, anular un pago y revisar qué cambió desde **Settings → Archive**.
 
 ## Probala en dos minutos
 
@@ -47,13 +39,14 @@ Sin cuenta, sin base externa, sin credenciales. El entorno de demostración apli
 reales sobre un PostgreSQL en memoria y levanta la API y la interfaz reales con datos sintéticos.
 
 ```powershell
-npm install
+npm ci
 npx tsx scripts/sandbox/qa.ts
 ```
 
 Abrí <http://127.0.0.1:4175> y entrá con el código `wallet-local-test`. Lo que cambies sobrevive a
 una recarga y desaparece cuando detenés el servidor (`Ctrl+C` o `POST /__qa/stop`). Las
-conexiones externas están bloqueadas.
+conexiones externas están bloqueadas. El [buzón simulado](http://127.0.0.1:4175/__sandbox)
+te permite probar avisos de compra sin conectarte a Gmail.
 
 <p align="center">
   <img src="assets/readme/unlock.webp" width="620" alt="Pantalla de desbloqueo con el token personal" />
@@ -75,9 +68,10 @@ Necesitás una cuenta gratuita en [Vercel](https://vercel.com) y otra en [Neon](
    | `INGEST_API_TOKEN` | Opcional. Token exclusivo para la ingesta de correos.                     |
    | `OPENAI_API_KEY`   | Opcional. Clasifica comercios desconocidos; sin ella quedan para revisar. |
 
-4. Aplicá las migraciones contra tu base (`npm run db:migrate`) y deployá.
+4. Si es una instalación nueva, [prepará tu base y fijá el destino de producción](OPERATIONS.md#destino-de-producción) antes de desplegar.
+   Cada copia del proyecto necesita su propia huella de destino.
 
-Las sesiones duran 45 días y el navegador guarda sólo la sesión firmada, nunca el token.
+Por defecto, la sesión firmada dura 45 días. Wallet no guarda el token maestro en el almacenamiento local.
 Cinco intentos fallidos por IP en quince minutos bloquean el desbloqueo. El resto de los
 procedimientos (sandbox con tu respaldo, importación de datos, migraciones delicadas, rotación de
 secretos, Apps Script) está en [OPERATIONS.md](OPERATIONS.md).
@@ -86,13 +80,10 @@ secretos, Apps Script) está en [OPERATIONS.md](OPERATIONS.md).
 
 ### Movimientos con cola de revisión
 
-Todo pasa por acá: gastos, ingresos y transferencias entre cuentas, con categoría, comercio,
-etiqueta, notas y medio de pago. Los filtros combinan período, cuenta, tarjeta, categoría y
-estado, y la búsqueda global (`Ctrl/Cmd+K`) encuentra cualquier cosa ignorando mayúsculas y
-acentos. Los movimientos que llegaron por correo sin categoría o sin cotización quedan en una cola
-de revisión propia, independiente del período, que avisa cuántos hay nuevos. Las plantillas guardan
-configuraciones repetidas (la nafta quincenal, el alquiler) y las abren como borrador con la fecha
-y las cotizaciones de hoy.
+En **Records** buscás movimientos, combinás filtros y podés guardar plantillas. En el teléfono,
+**Filters** abre las opciones avanzadas. **Review** muestra los pendientes de cualquier fecha y
+**Installments** deja solo las compras en cuotas. Podés volver al informe de origen con el mismo
+período. La búsqueda global se abre con `Ctrl/Cmd+K`.
 
 <p align="center">
   <img src="assets/readme/records.webp" width="920" alt="Lista de movimientos agrupada por día con filtros y cola de revisión" />
@@ -100,28 +91,39 @@ y las cotizaciones de hoy.
 
 ### Cuentas en varias monedas
 
-Cada cuenta tiene su moneda, su saldo disponible y lo que está reservado para metas. El saldo
-total y el disponible se calculan en el servidor con las cotizaciones congeladas de cada
-movimiento. Las cuentas se pueden ocultar de los reportes o archivar sin perder su historial.
+Cada cuenta distingue el disponible de hoy, lo reservado para metas y el saldo previsto con los
+movimientos futuros. Podés abrir los movimientos de una cuenta, editarla u ocultarla de los
+reportes sin perder su historial.
 
 <p align="center">
-  <img src="assets/readme/accounts.webp" width="920" alt="Cuentas con saldo, total y reservado, en pesos y dólares" />
+  <img src="assets/readme/accounts.webp" width="920" alt="Cuentas con disponible, reservas y saldo previsto" />
 </p>
 
 ### Tarjetas de crédito con ciclos reales
 
-Las compras con tarjeta no tocan el saldo del banco hasta que pagás el resumen. Cada tarjeta
-tiene su límite, su día de cierre y su día de vencimiento; la app arma los ciclos, cierra los
-resúmenes, distingue el ciclo abierto de los resúmenes pendientes y avisa al 80 % y al 100 % del
-límite. Las compras en otra moneda guardan la conversión usada para consumir el límite, y los
-pagos se aplican contra un resumen concreto, descontando de una cuenta o como pago externo.
+La agenda muestra primero el resumen impago más antiguo. Un pago puede salir de una cuenta
+o registrarse como externo. Wallet tiene en cuenta los importes que ya se descontaron al comprar.
+Las devoluciones y los pagos sin asignar se muestran por separado. **Spending details** abre
+los gráficos cuando los necesitás.
 
 <p align="center">
-  <img src="assets/readme/cards.webp" width="920" alt="Tarjeta con uso del límite por categoría, ciclo actual y resúmenes" />
+  <img src="assets/readme/cards.webp" width="920" alt="Agenda de vencimientos, próximas cuotas y límites de crédito" />
 </p>
 
 <p align="center">
   <img src="assets/readme/card-detail.webp" width="920" alt="Detalle de tarjeta con límite, ciclo actual, resumen seleccionado, pago y movimientos" />
+</p>
+
+### Cómo pasar una compra a cuotas
+
+1. En **Records** abrí la compra o creá un gasto con tarjeta de crédito.
+2. Tocá el calendario junto a **Payment type**. Al pasar el cursor dice **Installments**.
+3. Elegí entre 2 y 60 cuotas y el cierre inicial. Revisá importes y vencimientos, y tocá **Use schedule**.
+4. Guardá la compra. El importe y el cronograma se guardan juntos. Una vez creado el plan,
+   el indicador **1/3 paid** significa que se pagó una de tres cuotas y abre el detalle.
+
+<p align="center">
+  <img src="assets/readme/installments.webp" width="920" alt="Vista previa de una compra de 150 pesos en tres cuotas de 50" />
 </p>
 
 ### Análisis que responde preguntas
@@ -136,17 +138,15 @@ meses anteriores y deja editar cada importe antes de guardarlo.
   <img src="assets/readme/analytics.webp" width="920" alt="Análisis con tasa de ahorro, colchón de emergencia, tendencia y comparación mensual" />
 </p>
 
-### Metas, deudas, inversiones y cuotas
+### Metas, deudas, inversiones y planes manuales
 
-- **Metas:** reservás plata de una cuenta para una meta y la app te dice cuánto falta y cuánto
-  aportar por día o por semana hasta la fecha. Completar una meta libera lo que sobró a las
-  cuentas originales.
-- **Deudas:** lo que debés y lo que te deben, con pagos parciales que crean movimientos, deudas
-  recurrentes mensuales y filtros por vencidas, próximos 7 y 30 días.
-- **Inversiones:** cartera por moneda con costo, valor actual y resultado.
-- **Cuotas de tarjeta.** Desde Records o Cards podés distribuir una compra manual o importada
-  entre estados de cuenta, ver los vencimientos y seguir los pagos. Analytics permite comparar
-  el gasto por fecha de compra y por mes de cierre. Los planes manuales siguen en Investments.
+- **Goals** permite reservar fondos y asociar gastos de un período. Si incluís gastos anteriores,
+  revisás la cantidad antes de guardar. Las reservas previas se mantienen.
+- **Debts** conserva pagos, ajustes con motivo y deudas recurrentes. La pausa suspende avisos
+  y admite pagos voluntarios.
+- **Investments** muestra costo, valor actual y resultado por moneda.
+- **Manual plans** sirve para llevar un conteo a mano. Marcar una cuota allí no cambia el saldo
+  bancario ni paga un resumen de tarjeta.
 
 <table>
   <tr>
@@ -154,7 +154,7 @@ meses anteriores y deja editar cada importe antes de guardarlo.
     <td><img src="assets/readme/debts.webp" alt="Deudas a cobrar y a pagar con pagos parciales" /></td>
   </tr>
   <tr>
-    <td><img src="assets/readme/investments.webp" alt="Inversiones por moneda y planes de cuotas" /></td>
+    <td><img src="assets/readme/investments.webp" alt="Inversiones por moneda, valor actual y resultado" /></td>
     <td><img src="assets/readme/data.webp" alt="Importación CSV, respaldo JSON y verificación de datos" /></td>
   </tr>
 </table>
@@ -169,10 +169,10 @@ categoría sin salir del formulario.
 ### Tus datos entran y salen
 
 Importás un CSV con vista previa, detección de duplicados y lotes atómicos de hasta 200 filas.
-Exportás un respaldo JSON completo (incluye archivados, reservas, reglas de comercios y claves de
-procesamiento) y lo restaurás de forma atómica: si algo no valida, la base queda como estaba. La
-verificación de datos revisa referencias, conversiones y categorías de todo el historial sin
-modificar nada.
+En **Data** podés descargar un JSON completo con archivados, reservas, reglas y claves de
+procesamiento. La transferencia se hace por partes verificadas. Antes de reemplazar los datos,
+Wallet valida el archivo y pide confirmación. El JSON descargado contiene información privada
+en texto claro. Guardalo en un lugar seguro.
 
 ### Los avisos del banco entran solos
 
@@ -183,6 +183,11 @@ para categorizar. Si una compra queda sin categoría, OpenAI puede sugerir una e
 revisión. El movimiento conserva el importe mientras confirmás la categoría o resolvés un dato
 faltante de la cuenta, la tarjeta o la conversión.
 
+Los avisos bancarios que no se pueden interpretar quedan sin leer en **Wallet/Revisar**.
+Si el mensaje indica de forma inequívoca cuántas cuotas tiene la compra y su importe total,
+Wallet propone esa cantidad para que la confirmes. En **Settings → Mail classification** podés
+elegir **Use local rules only**.
+
 En **Cards → Bank notices** se elige la cuenta asociada al aviso y la cotización para
 los consumos de crédito en otra moneda. La conexión inicial de Gmail y los mapeos
 de débito y transferencias se configuran en Apps Script. [Configuración de correo](mail-service/README.md)
@@ -191,23 +196,22 @@ de débito y transferencias se configuran en Apps Script. [Configuración de cor
 
 <table>
   <tr>
-    <td colspan="2"><img src="assets/readme/dashboard-dark.webp" alt="Dashboard en modo oscuro" /></td>
-    <td><img src="assets/readme/mobile-dashboard.webp" alt="Dashboard en un teléfono" /></td>
+    <td colspan="2"><img src="assets/readme/dashboard-dark.webp" alt="Inicio en modo oscuro" /></td>
+    <td><img src="assets/readme/mobile-dashboard.webp" alt="Inicio en un teléfono" /></td>
+    <td><img src="assets/readme/mobile-records.webp" alt="Movimientos y filtros rápidos en un teléfono" /></td>
   </tr>
 </table>
 
 ### Seguridad pensada para una sola persona
 
-- Un token maestro que nunca viaja al navegador: el desbloqueo devuelve una sesión firmada con
-  vencimiento.
+- Ingresás el token maestro para desbloquear la app y recibís una sesión firmada con vencimiento.
 - TanStack Query guarda los datos de la billetera en memoria, en una caché por sesión. Bloquear la
   app aborta las solicitudes en curso y borra esa caché.
 - Límite de intentos de desbloqueo por IP y global, con poda automática.
 - La ingesta de correos usa su propio token y no acepta la sesión del usuario.
 - Los logs del servidor registran operación, estado y duración; nunca cuerpos, parámetros SQL ni
   importes.
-- Sesiones revocables (cerrar todas las sesiones desde Ajustes) ya implementadas, a activar con
-  una variable de entorno.
+- El perfil opcional de sesiones revocables está desactivado por defecto.
 
 ## Cómo está hecho
 
@@ -218,10 +222,10 @@ de débito y transferencias se configuran en Apps Script. [Configuración de cor
 | Interfaz      | React 19, Vite 7, TypeScript 5.9, Tailwind CSS, Radix UI, Recharts, React Router 7   |
 | Estado remoto | TanStack Query 5 con claves por entidad y políticas de invalidación por mutación     |
 | Contratos     | Zod 4 en `shared/`, contrato de rutas tipado, OpenAPI generado                       |
-| Backend       | Una Serverless Function en Vercel (`api/index.ts`), Node 22                          |
-| Base de datos | Neon PostgreSQL, Drizzle ORM, driver Neon HTTP, 24 migraciones versionadas           |
+| Backend       | Una Serverless Function en Vercel (`api/index.ts`), Node 24                          |
+| Base de datos | Neon PostgreSQL, Drizzle ORM, driver Neon HTTP, 29 migraciones versionadas           |
 | Ingesta       | Google Apps Script + parsers TypeScript compartidos, OpenAI y Frankfurter opcionales |
-| Pruebas       | Vitest, PostgreSQL embebido para integración, PGlite para sandbox y QA, jsdom        |
+| Pruebas       | Vitest, PostgreSQL embebido para integración, PGlite, jsdom y Playwright             |
 | Calidad       | Prettier, ESLint con reglas tipadas e `import/order`, `npm run check` en CI          |
 
 ### Arquitectura
@@ -269,7 +273,7 @@ flowchart TB
         REF["[reference]<br/>cuentas, categorías, tarjetas, metas…"]
         REC["[records, filtros]<br/>useInfiniteQuery por cursor"]
         AN["[analytics, …]<br/>summary · details · balances · goals"]
-        CA["[cards, …]<br/>summary · agenda · ledger"]
+        CA["[cards, …]<br/>summaries · agenda · activity · schedule"]
     end
     V["Vistas y features"] --> Query
     V -->|runAction| M["wallet-actions.ts"]
@@ -334,11 +338,11 @@ server/api/             router, context, auth, sesiones, errors, modules/*.ts (h
 server/db/              Repositorio por agregado + mappers, patch, batch, fx, pg-error
 server/ingestion/       parsers/, providers/ (category, rates, circuit), reglas de comercios
 shared/                 api-contract.ts, schemas/ (Zod), cálculos de dominio, mail-normalization
-src/features/           records/ y cards/ (vistas, hooks y formularios por dominio)
+src/features/           Inicio, movimientos, tarjetas, cuentas, metas, deudas, inversiones y ajustes
 src/views/              dashboard, accounts, analytics, goals, debts, investments, data, settings
 src/services/           api-client.ts (generado), wallet-queries.ts, mutations.ts, wallet-actions.ts
 src/components/ui/form  Kit de formulario compartido
-drizzle/migrations/     0000 → 0023, aditivas, con journal verificado
+drizzle/migrations/     0000 → 0028 con historial verificado
 mail-service/           Apps Script (Code.gs, EmailProcessors.gs, normalization.gs generado)
 scripts/sandbox/        Sandbox, QA sintético, PostgreSQL embebido para tests
 contracts/openapi.yaml  Generado desde el contrato, verificado en CI
@@ -350,26 +354,18 @@ contracts/openapi.yaml  Generado desde el contrato, verificado en CI
 npm run check
 ```
 
-Corre, en orden, formato, lint con tipos, comprobación del bundle del Apps Script, 136 archivos
-de pruebas, build y verificación del OpenAPI generado. Las pruebas levantan un clúster de
-PostgreSQL embebido por ejecución y clonan una base plantilla por archivo; nunca tocan Neon.
-`WALLET_TEST_WORKERS=1` fuerza un solo worker en máquinas chicas. CI ejecuta exactamente este
-comando en cada push y pull request.
+Comprueba formato, lint con tipos, Apps Script generado, esquema, pruebas, build y OpenAPI.
+Los tests con PostgreSQL embebido clonan una base por archivo. CI también ejecuta Playwright
+sobre el build y la base sintética. Podés repetir los [recorridos de navegador](OPERATIONS.md#pruebas-de-navegador)
+y las verificaciones de despliegue sin entregar las credenciales de tu billetera.
 
-Comprobaciones seguras contra producción sin credenciales: `GET /api/health` responde `401` JSON
-con `X-Request-Id`, una ruta desconocida bajo `/api/` responde `404` JSON del router y
-`/api/records/<uuid>` responde `401` y no un 404 de Vercel.
+### Límites actuales
 
-### Lo que falta
-
-- Activar las sesiones revocables en producción (requiere un `SESSION_SECRET` independiente y una
-  ventana de transición).
-- Clave foránea en `records.debt_id` y eliminación de la tabla legacy `goal_reservations`.
-- Dividir las vistas grandes (deudas, ajustes, metas, inversiones) como ya se hizo con Movimientos
-  y Tarjetas.
-- Terminar de unificar el idioma de la interfaz.
-- Una suite end-to-end en navegador; hoy la integración se prueba contra el router y el
-  repositorio.
+- Las referencias antiguas a deudas inexistentes siguen disponibles para revisión. La base
+  controla las referencias nuevas desde la migración 0028.
+- El respaldo por partes admite hasta 32 MiB de JSON. Las descargas locales quedan a cargo
+  de quien usa Wallet.
+- Los controles automáticos de accesibilidad se complementan con una revisión manual.
 
 El detalle operativo (sandbox con respaldo propio, importadores, preflight de migraciones,
 activación de sesiones revocables, despliegue del Apps Script) está en
