@@ -5,7 +5,7 @@ import { createPostgresTestDatabase } from "../../scripts/sandbox/postgres-test.
 import * as clients from "../db/client.js";
 import { isValidSessionToken } from "./auth.js";
 
-import type { VercelRequest, VercelResponse } from "@vercel/node";
+import type { VercelRequest, VercelResponse } from "./http.js";
 
 let fixture: Awaited<ReturnType<typeof createPostgresTestDatabase>>;
 const master = "synthetic-request-db-master";

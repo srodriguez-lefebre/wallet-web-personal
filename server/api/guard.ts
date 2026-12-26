@@ -1,7 +1,7 @@
 import { requireApiToken } from "./auth.js";
 import { requireMethod } from "./method.js";
 
-import type { VercelRequest, VercelResponse } from "@vercel/node";
+import type { VercelRequest, VercelResponse } from "./http.js";
 
 export function guardApi(req: VercelRequest, res: VercelResponse, methods: string[]) {
   return requireMethod(req, res, methods) && requireApiToken(req, res);

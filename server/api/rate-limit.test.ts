@@ -4,7 +4,7 @@ import { createPostgresTestDatabase } from "../../scripts/sandbox/postgres-test.
 import { createDb } from "../db/client.js";
 import { assertUnlockAllowed, clearUnlockFailures, registerUnlockFailure } from "./rate-limit.js";
 
-import type { VercelRequest } from "@vercel/node";
+import type { VercelRequest } from "./http.js";
 let fixture: Awaited<ReturnType<typeof createPostgresTestDatabase>>;
 const request = (ip: string) =>
   ({ headers: { "x-forwarded-for": ip } }) as unknown as VercelRequest;

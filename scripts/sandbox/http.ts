@@ -1,7 +1,7 @@
 import handler from "../../api/index.js";
 
 import type { IncomingMessage, ServerResponse } from "node:http";
-import type { VercelRequest, VercelResponse } from "@vercel/node";
+import type { VercelRequest, VercelResponse } from "../../server/api/http.js";
 
 export async function readJson(req: IncomingMessage): Promise<unknown> {
   const chunks: Buffer[] = [];
@@ -30,7 +30,6 @@ export async function serveWalletApi(req: IncomingMessage, res: ServerResponse) 
   request.query = Object.fromEntries(url.searchParams);
   request.query.path =
     url.pathname === "/api" ? (request.query.path ?? "") : url.pathname.replace(/^\/api\//, "");
-  request.cookies = {};
   try {
     request.body = await readJson(req);
   } catch {

@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { instantSchema } from "./instant.js";
 import {
   positiveMoneySchema,
   nonnegativeMoneySchema,
@@ -14,7 +15,7 @@ export const investmentSchema = z.object({
   currentValue: nonnegativeMoneySchema,
   currency: currencySchema,
   isVisible: z.boolean().default(true),
-  startedAt: z.iso.datetime().or(z.iso.date()),
+  startedAt: instantSchema.or(z.iso.date()),
   note: z.string().optional(),
 });
 
@@ -25,7 +26,7 @@ export const investmentPatchSchema = nonEmptyPatch({
   currentValue: nonnegativeMoneySchema.optional(),
   currency: currencySchema.optional(),
   isVisible: z.boolean().optional(),
-  startedAt: z.iso.datetime().or(z.iso.date()).optional(),
+  startedAt: instantSchema.or(z.iso.date()).optional(),
   note: z.string().nullable().optional(),
 });
 

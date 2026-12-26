@@ -4,7 +4,7 @@ import handler from "../../api/index.js";
 import * as clients from "../db/client.js";
 import { createSessionToken } from "./auth.js";
 
-import type { VercelRequest, VercelResponse } from "@vercel/node";
+import type { VercelRequest, VercelResponse } from "./http.js";
 
 beforeEach(() => {
   vi.stubEnv("SESSION_SECRET", "synthetic-pipeline-secret");

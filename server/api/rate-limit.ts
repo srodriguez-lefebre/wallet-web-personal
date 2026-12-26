@@ -5,7 +5,7 @@ import { eq, inArray, sql } from "drizzle-orm";
 import { authAttempts } from "../db/schema.js";
 import { sessionSigningSecret } from "./auth.js";
 
-import type { VercelRequest } from "@vercel/node";
+import type { VercelRequest } from "./http.js";
 import type { DbClient } from "../db/client.js";
 
 const WINDOW_MS = 15 * 60_000;

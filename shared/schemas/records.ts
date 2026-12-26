@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { instantSchema } from "./instant.js";
 import { timeZoneSchema } from "../time-zone.js";
 import {
   positiveMoneySchema,
@@ -41,7 +42,7 @@ export const recordSchema = z
     exchangeRateToPrimary: z.number().nonnegative().default(1),
     amountInLimitCurrency: positiveMoneySchema.optional(),
     exchangeRateToLimitCurrency: z.number().positive().optional(),
-    occurredAt: z.iso.datetime(),
+    occurredAt: instantSchema,
     note: z.string().optional(),
     isFixed: z.boolean().optional(),
     debtId: uuidSchema.optional(),
@@ -149,7 +150,7 @@ export const recordCreateSchema = recordSchema.superRefine((value, context) => {
 });
 
 export const merchantCorrectionSchema = z.object({
-  savedAt: z.iso.datetime(),
+  savedAt: instantSchema,
   autoApply: z.boolean(),
 });
 
@@ -172,11 +173,11 @@ export const recordPatchSchema = nonEmptyPatch({
   exchangeRateToPrimary: z.number().nonnegative().optional(),
   amountInLimitCurrency: positiveMoneySchema.optional(),
   exchangeRateToLimitCurrency: z.number().positive().optional(),
-  occurredAt: z.iso.datetime().optional(),
+  occurredAt: instantSchema.optional(),
   note: z.string().nullable().optional(),
   isFixed: z.boolean().optional(),
   debtId: uuidSchema.nullable().optional(),
-  expectedUpdatedAt: z.iso.datetime().optional(),
+  expectedUpdatedAt: instantSchema.optional(),
   merchantAutoApply: z.boolean().optional(),
   restoreMerchantCorrection: merchantCorrectionSchema.nullable().optional(),
 }).refine(
@@ -225,8 +226,8 @@ export const recordImportSchema = z
 export const walletRecordResponseSchema = z.object({
   ...recordSchema.shape,
   ...id,
-  createdAt: z.iso.datetime().optional(),
-  updatedAt: z.iso.datetime().optional(),
+  createdAt: instantSchema.optional(),
+  updatedAt: instantSchema.optional(),
   importMerchant: z.string().optional(),
   importHistory: z.array(z.string()).optional(),
   suggestedCategoryId: uuidSchema.optional(),

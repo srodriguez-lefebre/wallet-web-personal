@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { instantSchema } from "./instant.js";
 import {
   positiveMoneySchema,
   nonnegativeMoneySchema,
@@ -32,7 +33,7 @@ export const creditCardPaymentSchema = z
     amountInLimitCurrency: z.number().positive(),
     accountId: uuidSchema.optional(),
     accountAmount: z.number().positive().optional(),
-    occurredAt: z.iso.datetime(),
+    occurredAt: instantSchema,
     note: z.string().optional(),
   })
   .superRefine((value, ctx) => {
@@ -66,7 +67,7 @@ export const creditCardRecordSchema = z
     accountId: uuidSchema.optional(),
     accountAmount: positiveMoneySchema.optional(),
     accountImpactAtCreation: z.boolean().default(false),
-    occurredAt: z.iso.datetime(),
+    occurredAt: instantSchema,
   })
   .superRefine((value, ctx) => {
     if (value.accountImpactAtCreation && !value.accountId) {
@@ -115,7 +116,7 @@ export const creditCardRecordPatchSchema = nonEmptyPatch({
   accountId: uuidSchema.nullable().optional(),
   accountAmount: positiveMoneySchema.nullable().optional(),
   accountImpactAtCreation: z.boolean().optional(),
-  occurredAt: z.iso.datetime().optional(),
+  occurredAt: instantSchema.optional(),
 });
 
 export type CreditCardPatch = z.infer<typeof creditCardPatchSchema>;
@@ -125,12 +126,12 @@ export type CreditCardRecordPatch = z.infer<typeof creditCardRecordPatchSchema>;
 export const cardStatementResponseSchema = z.object({
   ...id,
   creditCardId: uuidSchema,
-  cycleStart: z.iso.datetime(),
-  cycleEnd: z.iso.datetime(),
-  dueAt: z.iso.datetime(),
+  cycleStart: instantSchema,
+  cycleEnd: instantSchema,
+  dueAt: instantSchema,
   status: z.enum(["pending", "partial", "paid", "overdue"]),
-  closedAt: z.iso.datetime(),
-  paidAt: z.iso.datetime().optional(),
+  closedAt: instantSchema,
+  paidAt: instantSchema.optional(),
 });
 
 export const cardPaymentResponseSchema = creditCardPaymentSchema.safeExtend({
@@ -147,8 +148,8 @@ export const installmentSchema = z.object({
   limitTotal: positiveMoneySchema,
   accountTotal: positiveMoneySchema.optional(),
   linked: z.boolean(),
-  close: z.iso.datetime(),
-  due: z.iso.datetime(),
+  close: instantSchema,
+  due: instantSchema,
   deferred: z.boolean(),
 });
 export type CardInstallment = z.infer<typeof installmentSchema>;

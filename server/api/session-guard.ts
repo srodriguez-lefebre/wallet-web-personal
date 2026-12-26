@@ -3,7 +3,7 @@ import { extractBearerToken, requireApiToken } from "./auth.js";
 import { sendError } from "./response.js";
 import { inspectRevocableSession, revocableSessionsEnabled } from "./session-revocation.js";
 
-import type { VercelResponse } from "@vercel/node";
+import type { VercelResponse } from "./http.js";
 import type { RequestContext } from "./context.js";
 
 export async function requireRequestSession(ctx: RequestContext, res: VercelResponse) {

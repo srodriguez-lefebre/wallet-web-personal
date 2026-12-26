@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { instantSchema } from "./instant.js";
 import { positiveMoneySchema, currencySchema, uuidSchema, nonEmptyPatch } from "./common.js";
 
 export const installmentPlanSchema = z
@@ -11,7 +12,7 @@ export const installmentPlanSchema = z
     installmentsPaid: z.number().int().nonnegative(),
     accountId: uuidSchema,
     categoryId: uuidSchema,
-    nextPaymentAt: z.iso.datetime().or(z.iso.date()).optional(),
+    nextPaymentAt: instantSchema.or(z.iso.date()).optional(),
     note: z.string().optional(),
   })
   .refine((value) => value.installmentsPaid <= value.installmentsTotal, {

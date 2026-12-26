@@ -1,6 +1,6 @@
 import { sendError } from "./response.js";
 
-import type { VercelRequest, VercelResponse } from "@vercel/node";
+import type { VercelRequest, VercelResponse } from "./http.js";
 
 export function requireMethod(req: VercelRequest, res: VercelResponse, allowed: string[]) {
   if (!req.method || !allowed.includes(req.method)) {

@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { instantSchema } from "./instant.js";
 import { recordTemplateSchema } from "./templates.js";
 import { nonnegativeMoneySchema, id, currencySchema, uuidSchema } from "./common.js";
 import { settingsSchema } from "./settings.js";
@@ -51,9 +52,9 @@ export const walletDatasetSchema = z.object({
 });
 
 export const backupMetadata = {
-  createdAt: z.iso.datetime().optional(),
-  updatedAt: z.iso.datetime().optional(),
-  deletedAt: z.iso.datetime().nullable().optional(),
+  createdAt: instantSchema.optional(),
+  updatedAt: instantSchema.optional(),
+  deletedAt: instantSchema.nullable().optional(),
 };
 
 export const backupRetryMetadata = {
@@ -83,13 +84,13 @@ export const walletBackupSchema = walletDatasetSchema
           merchantNormalized: z.string().optional(),
           amount: nonnegativeMoneySchema.optional(),
           currency: currencySchema.optional(),
-          occurredAt: z.iso.datetime().optional(),
+          occurredAt: instantSchema.optional(),
           recordId: uuidSchema.optional(),
           creditCardRecordId: uuidSchema.optional(),
           duplicateOfId: uuidSchema.optional(),
-          completedAt: z.iso.datetime().optional(),
-          createdAt: z.iso.datetime(),
-          updatedAt: z.iso.datetime(),
+          completedAt: instantSchema.optional(),
+          createdAt: instantSchema,
+          updatedAt: instantSchema,
         }),
       )
       .optional(),
@@ -133,13 +134,13 @@ export const walletBackupSchema = walletDatasetSchema
     creditCardStatements: z.array(cardStatementResponseSchema.extend(backupMetadata)),
     creditCardPaymentAllocations: z.array(paymentAllocationResponseSchema.extend(backupMetadata)),
     goalReservations: z.array(
-      goalReservationSchema.extend({ ...id, ...backupMetadata, createdAt: z.iso.datetime() }),
+      goalReservationSchema.extend({ ...id, ...backupMetadata, createdAt: instantSchema }),
     ),
     goalReservationMovements: z
       .array(
         reservationMovementResponseSchema.extend({
           ...backupMetadata,
-          createdAt: z.iso.datetime(),
+          createdAt: instantSchema,
           idempotencyKey: z.string().nullable().optional(),
         }),
       )

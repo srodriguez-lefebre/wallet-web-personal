@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { routeError } from "./request.js";
 
-import type { VercelResponse } from "@vercel/node";
+import type { VercelResponse } from "./http.js";
 afterEach(() => vi.restoreAllMocks());
 test("unexpected wrapped database errors never log SQL or bound values", () => {
   const log = vi.spyOn(console, "error").mockImplementation(() => {});

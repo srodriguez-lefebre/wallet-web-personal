@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { instantSchema } from "./instant.js";
 import {
   currencySchema,
   uuidSchema,
@@ -26,11 +27,11 @@ export const settingsSchema = z.object({
   defaultPaymentType: paymentTypeSchema,
   defaultCreditCardId: uuidSchema.optional(),
   defaultPaymentStatus: paymentStatusSchema,
-  reviewSeenThrough: z.iso.datetime().optional(),
+  reviewSeenThrough: instantSchema.optional(),
 });
 
 export const settingsPatchSchema = nonEmptyPatch({
-  reviewSeenThrough: z.iso.datetime().optional(),
+  reviewSeenThrough: instantSchema.optional(),
   primaryCurrency: currencySchema.optional(),
   primaryAccountId: uuidSchema.nullable().optional(),
   theme: z.enum(["light", "dark", "system"]).optional(),

@@ -4,7 +4,7 @@ import { createDb, type DbClient } from "../db/client.js";
 import { pgErrorDetails } from "../db/pg-error.js";
 
 import type { ApiOperationId } from "../../shared/api-contract.js";
-import type { VercelRequest, VercelResponse } from "@vercel/node";
+import type { VercelRequest, VercelResponse } from "./http.js";
 
 export function publicErrorMetadata(error: unknown) {
   if (!(error instanceof Error)) return { name: "Error", message: "Unexpected error" };

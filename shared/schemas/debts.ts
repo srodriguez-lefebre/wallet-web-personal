@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { instantSchema } from "./instant.js";
 import {
   positiveMoneySchema,
   nonnegativeMoneySchema,
@@ -22,8 +23,8 @@ export const debtSchema = z
     categoryId: uuidSchema,
     status: debtStatusSchema.default("active"),
     isVisible: z.boolean().default(true),
-    startedAt: z.iso.datetime().or(z.iso.date()),
-    dueAt: z.iso.datetime().or(z.iso.date()).optional(),
+    startedAt: instantSchema.or(z.iso.date()),
+    dueAt: instantSchema.or(z.iso.date()).optional(),
     note: z.string().optional(),
     recurringDebtId: uuidSchema.optional(),
     recurringMonth: z.string().optional(),
@@ -52,7 +53,7 @@ export const recurringDebtSchema = z.object({
   categoryId: uuidSchema,
   dayOfMonth: z.number().int().min(1).max(31),
   isActive: z.boolean().default(true),
-  startedAt: z.iso.datetime().or(z.iso.date()),
+  startedAt: instantSchema.or(z.iso.date()),
   note: z.string().optional(),
 });
 
@@ -60,7 +61,7 @@ export const debtPaymentSchema = z.object({
   amount: z.number().positive(),
   accountAmount: z.number().positive().optional(),
   accountId: uuidSchema,
-  occurredAt: z.iso.datetime(),
+  occurredAt: instantSchema,
   note: z.string().optional(),
   saveAccountToDebt: z.boolean().optional(),
   idempotencyKey: uuidSchema.optional(),
@@ -77,8 +78,8 @@ export const debtPatchSchema = nonEmptyPatch({
   categoryId: uuidSchema.optional(),
   status: debtStatusSchema.optional(),
   isVisible: z.boolean().optional(),
-  startedAt: z.iso.datetime().or(z.iso.date()).optional(),
-  dueAt: z.iso.datetime().or(z.iso.date()).nullable().optional(),
+  startedAt: instantSchema.or(z.iso.date()).optional(),
+  dueAt: instantSchema.or(z.iso.date()).nullable().optional(),
   note: z.string().nullable().optional(),
   recurringDebtId: uuidSchema.nullable().optional(),
   recurringMonth: z.string().nullable().optional(),
@@ -94,7 +95,7 @@ export const recurringDebtPatchSchema = nonEmptyPatch({
   categoryId: uuidSchema.optional(),
   dayOfMonth: z.number().int().min(1).max(31).optional(),
   isActive: z.boolean().optional(),
-  startedAt: z.iso.datetime().or(z.iso.date()).optional(),
+  startedAt: instantSchema.or(z.iso.date()).optional(),
   note: z.string().nullable().optional(),
 });
 

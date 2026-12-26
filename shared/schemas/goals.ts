@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { instantSchema } from "./instant.js";
 import {
   positiveMoneySchema,
   currencySchema,
@@ -52,7 +53,7 @@ export const goalReservationSchema = z.object({
   accountId: uuidSchema,
   amount: positiveMoneySchema,
   currency: currencySchema,
-  createdAt: z.iso.datetime(),
+  createdAt: instantSchema,
   note: z.string().optional(),
 });
 

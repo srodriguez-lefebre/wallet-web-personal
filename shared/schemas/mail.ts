@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { instantSchema } from "./instant.js";
 import { compatibleMailSourceSchema } from "../mail-source.js";
 import { nonnegativeMoneySchema, currencySchema, optionalUuidSchema } from "./common.js";
 
@@ -16,13 +17,14 @@ export const mailIngestionSchema = z
       threadId: z.string().min(1).max(300),
       subject: z.string().max(500).default(""),
       from: z.string().max(500).default(""),
-      date: z.iso.datetime(),
+      date: instantSchema,
     }),
     transaction: z.object({
       source: compatibleMailSourceSchema,
       sourceLabel: z.string().max(100).default(""),
-      occurredAt: z.iso.datetime(),
+      occurredAt: instantSchema,
       amount: nonnegativeMoneySchema,
+      suggestedInstallments: z.number().int().min(2).max(60).optional(),
       currency: currencySchema,
       merchantRaw: z.string().min(1).max(500),
       cardAlias: z.string().max(200).default(""),

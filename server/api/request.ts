@@ -7,7 +7,7 @@ import { publicErrorMetadata } from "./context.js";
 import { HttpError, translateDatabaseError } from "./errors.js";
 import { sendError } from "./response.js";
 
-import type { VercelRequest, VercelResponse } from "@vercel/node";
+import type { VercelRequest, VercelResponse } from "./http.js";
 
 export function parseBody(req: VercelRequest): unknown {
   if (typeof req.body === "string") return req.body ? JSON.parse(req.body) : {};

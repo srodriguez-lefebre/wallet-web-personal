@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { instantSchema } from "./instant.js";
 import { uuidSchema, nonEmptyPatch } from "./common.js";
 
 export const categoryKindSchema = z.enum(["expense", "income", "both"]);
@@ -26,10 +27,10 @@ export type CategoryPatch = z.infer<typeof categoryPatchSchema>;
 export const categoryEntitySchema = categorySchema.extend({
   id: uuidSchema,
   systemKey: z.string().optional(),
-  createdAt: z.iso.datetime().optional(),
+  createdAt: instantSchema.optional(),
 });
 export const categoryDetailsSchema = categoryEntitySchema.extend({
-  archivedAt: z.iso.datetime().nullable(),
+  archivedAt: instantSchema.nullable(),
   isSystem: z.boolean(),
   isSelectable: z.boolean(),
 });
@@ -44,7 +45,7 @@ export const categoryUsageSchema = z.object({
   installmentPlans: count,
   templates: count,
   merchants: count,
-  lastUsedAt: z.iso.datetime().nullable(),
+  lastUsedAt: instantSchema.nullable(),
 });
 export type CategoryUsage = z.infer<typeof categoryUsageSchema>;
 

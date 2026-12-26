@@ -7,7 +7,7 @@ import { sendData, sendError } from "../server/api/response.js";
 import { matchOperation, matchPath, requestPath } from "../server/api/router.js";
 import { requireRequestSession } from "../server/api/session-guard.js";
 
-import type { VercelRequest, VercelResponse } from "@vercel/node";
+import type { VercelRequest, VercelResponse } from "../server/api/http.js";
 import type { RequestContext } from "../server/api/context.js";
 import type { Handler, OperationInput } from "../server/api/handler-types.js";
 import type { ApiOperation, ApiOperationId } from "../shared/api-contract.js";
