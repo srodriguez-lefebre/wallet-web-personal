@@ -31,11 +31,16 @@ export default async function setup(project: TestProject) {
   });
   // Startup failure can reject both promises; cleanup still awaits the original.
   void closed.catch(() => {});
+  const started = performance.now();
   const config = await new Promise<TestPostgresConfig>((resolve, reject) => {
-    const timer = setTimeout(() => {
-      worker.kill("SIGTERM");
-      reject(new Error("PostgreSQL fixture startup timed out"));
-    }, 30_000);
+    // A cold Windows initdb on a busy volume can exceed 30s. Request a
+    // graceful stop on timeout so the worker can drain and remove its files.
+    const timer = setTimeout(
+      () => {
+        reject(new Error("PostgreSQL fixture startup timed out"));
+      },
+      process.platform === "win32" ? 120_000 : 60_000,
+    );
     worker.once("error", (error) => {
       clearTimeout(timer);
       reject(error);
@@ -50,7 +55,19 @@ export default async function setup(project: TestProject) {
       if (value.type === "ready" && value.config) resolve(value.config);
       else reject(new Error(value.error ?? "Invalid PostgreSQL fixture response"));
     });
+  }).catch(async (error: unknown) => {
+    if (worker.connected) worker.disconnect();
+    const fallback = setTimeout(() => worker.kill("SIGTERM"), 30_000);
+    try {
+      await closed.catch(() => {});
+    } finally {
+      clearTimeout(fallback);
+    }
+    throw error;
   });
+  const elapsedMs = Math.round(performance.now() - started);
+  if (process.env.WALLET_TEST_PROFILE === "1" || elapsedMs >= 10000)
+    console.warn("[postgres]", JSON.stringify({ event: "startup", elapsedMs }));
   // On Windows DROP DATABASE forces a checkpoint and file deletion under
   // concurrent test workers. Single runs dispose of the whole temp cluster
   // immediately afterwards. Watch mode still reclaims each individual clone.

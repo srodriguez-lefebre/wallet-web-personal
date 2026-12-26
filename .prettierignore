@@ -1,3 +1,5 @@
+playwright-report/
+test-results/
 dist
 coverage
 node_modules

@@ -105,10 +105,11 @@ try {
   if (process.connected) process.send?.({ type: "ready", config });
   else await stop();
 } catch (error) {
-  process.send?.({
-    type: "error",
-    error: error instanceof Error ? error.message : "PostgreSQL fixture failed",
-  });
+  if (process.connected)
+    process.send?.({
+      type: "error",
+      error: error instanceof Error ? error.message : "PostgreSQL fixture failed",
+    });
   process.exitCode = 1;
   if (process.connected) process.disconnect();
 }

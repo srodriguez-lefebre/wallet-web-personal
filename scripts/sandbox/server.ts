@@ -43,30 +43,38 @@ interface Mailbox {
   targets: MailTargets;
   lastRun?: MailRunResult;
 }
+async function loadMailbox(file: string | null): Promise<Mailbox> {
+  if (file) {
+    try {
+      return JSON.parse(await readFile(file, "utf8")) as Mailbox;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
+  }
+  const dataset = await getWalletDataset(createDb());
+  return {
+    threads: [],
+    targets: {
+      cards: Object.fromEntries(
+        dataset.creditCards.map((card) => [card.lastFour, { creditCardId: card.id }]),
+      ),
+    },
+  };
+}
 export async function createSandboxServer(options: {
   pg: PGlite;
-  mailboxPath: string;
+  /** Null keeps the synthetic QA inbox entirely in memory. */
+  mailboxPath: string | null;
   frontend?: (req: IncomingMessage, res: ServerResponse) => void;
   onStop?: () => void;
 }) {
-  let mailbox: Mailbox;
-  try {
-    mailbox = JSON.parse(await readFile(options.mailboxPath, "utf8")) as Mailbox;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-    const dataset = await getWalletDataset(createDb());
-    mailbox = {
-      threads: [],
-      targets: {
-        cards: Object.fromEntries(
-          dataset.creditCards.map((card) => [card.lastFour, { creditCardId: card.id }]),
-        ),
-      },
-    };
-  }
+  const mailbox = await loadMailbox(options.mailboxPath);
   let running = false;
   let mutation: Promise<unknown> = Promise.resolve();
-  const save = () => writePrivateJson(options.mailboxPath, mailbox);
+  const save = () =>
+    options.mailboxPath === null
+      ? Promise.resolve()
+      : writePrivateJson(options.mailboxPath, mailbox);
   const serve = async (req: IncomingMessage, res: ServerResponse) => {
     const address = server.address() as {
       port: number;

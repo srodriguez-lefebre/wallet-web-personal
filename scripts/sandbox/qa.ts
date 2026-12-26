@@ -2,12 +2,11 @@
  * Run: npx tsx scripts/sandbox/qa.ts (http://127.0.0.1:4175).
  * Stop: POST /__qa/stop or Ctrl+C. No .env, backup, or .local-wallet access.
  */
-import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 
 import { PGlite } from "@electric-sql/pglite";
-import { createServer as createViteServer } from "vite";
 
+import { qaFrontend } from "./qa-frontend.js";
 import { applyMigrations, installLocalTransport } from "./database.js";
 import { configureLocalEnvironment } from "./workspace.js";
 
@@ -137,27 +136,25 @@ await pg.query(
 
 const { addQaPortfolio } = await import("./qa-portfolio.js");
 await addQaPortfolio(pg, bank, category);
-const { serveWalletApi } = await import("./http.js");
+const { createSandboxServer } = await import("./server.js");
 let stopping = false;
-const server = createServer((req, res) => {
-  if (
-    req.headers.host !== "127.0.0.1:4175" ||
-    (req.headers.origin && req.headers.origin !== origin)
-  ) {
-    res.writeHead(403).end();
-    return;
-  }
-  if (req.url === "/__qa/stop" && req.method === "POST") {
-    res.end("Stopping QA");
-    void stop();
-  } else if (req.url?.startsWith("/api")) {
-    void serveWalletApi(req, res);
-  } else vite.middlewares(req, res);
+const server = await createSandboxServer({
+  pg,
+  mailboxPath: null,
+  onStop: () => void stop(),
+  frontend: (req, res) => {
+    if (req.url === "/__qa/stop" && req.method === "POST") {
+      res.end("Stopping QA");
+      void stop();
+      return;
+    }
+    frontend.serve(req, res);
+  },
 });
 async function stop() {
   if (stopping) return;
   stopping = true;
-  await vite.close();
+  await frontend.close();
   await new Promise<void>((resolve) => {
     server.close(() => resolve());
     server.closeAllConnections();
@@ -166,22 +163,7 @@ async function stop() {
   restoreTransport();
   globalThis.fetch = originalFetch;
 }
-const vite = await createViteServer({
-  envDir: false,
-  mode: "wallet-qa",
-  clearScreen: false,
-  server: { middlewareMode: true, host: "127.0.0.1", hmr: { server } },
-  plugins: [
-    {
-      name: "qa-banner",
-      transformIndexHtml: (html) =>
-        html.replace(
-          "<body>",
-          '<body><div data-qa-banner style="padding:8px;background:#fef3c7;color:#713f12;text-align:center">Synthetic QA data · Changes disappear when this server stops</div>',
-        ),
-    },
-  ],
-});
+const frontend = await qaFrontend(server, process.argv.includes("--built"));
 process.once("SIGINT", () => void stop());
 process.once("SIGTERM", () => void stop());
 server.listen(4175, "127.0.0.1", () =>

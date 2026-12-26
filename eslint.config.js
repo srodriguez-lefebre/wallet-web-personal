@@ -8,7 +8,16 @@ import importPlugin from "eslint-plugin-import";
 
 export default tseslint.config(
   {
-    ignores: ["dist", "node_modules", "coverage", "docs", ".vercel", ".local-wallet"],
+    ignores: [
+      "test-results",
+      "playwright-report",
+      "dist",
+      "node_modules",
+      "coverage",
+      "docs",
+      ".vercel",
+      ".local-wallet",
+    ],
   },
   js.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,

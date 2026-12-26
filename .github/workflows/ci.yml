@@ -25,3 +25,10 @@ jobs:
       # Both runtimes ship their binaries/WASM inside npm packages; npm's cache
       # above retains their archives. Do not cache initialized fixture databases.
       - run: npm run check
+      - name: Verify the published revision and entry point
+        run: |
+          node -e "const m=require('./dist/version.json'); if(m.commit!==process.env.GITHUB_SHA || require('node:crypto').createHash('sha256').update(require('node:fs').readFileSync('dist'+m.entry)).digest('hex')!==m.sha256)process.exit(1)"
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+        env:
+          WALLET_TEST_DIST: "1"
