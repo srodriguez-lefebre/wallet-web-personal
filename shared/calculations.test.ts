@@ -723,7 +723,7 @@ describe("wallet calculations", () => {
     ).toBe(bankBefore);
   });
 
-  it("applies a partial card payment to debt, limit and the selected account", () => {
+  it("shows an unassigned card payment as credit while recording its bank impact", () => {
     const card = {
       id: "card-4006",
       name: "International",
@@ -781,8 +781,9 @@ describe("wallet calculations", () => {
     const summary = calculateCreditCardSummary(dataset, card, new Date("2026-06-25T13:00:00.000Z"));
 
     expect(summary.usedLimit).toBe(3000);
-    expect(summary.outstanding).toEqual([{ currency: "USD", amount: 75 }]);
-    expect(summary.statementDue).toEqual([{ currency: "USD", amount: 75 }]);
+    expect(summary.unassignedCredit).toBe(1000);
+    expect(summary.outstanding).toEqual([{ currency: "USD", amount: 100 }]);
+    expect(summary.statementDue).toEqual([{ currency: "USD", amount: 100 }]);
     expect(
       calculateAccountBalances(dataset, new Date()).find((item) => item.account.id === "acc-bank")
         ?.balance,

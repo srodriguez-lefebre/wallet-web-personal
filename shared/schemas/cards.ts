@@ -143,6 +143,12 @@ export const cardPaymentResponseSchema = creditCardPaymentSchema.safeExtend({
   statementId: uuidSchema.optional(),
 });
 
+export const cycleRuleSchema = creditCardSchema.pick({
+  closingDay: true,
+  dueDay: true,
+  billingTimeZone: true,
+});
+export type CycleRule = z.infer<typeof cycleRuleSchema>;
 export const installmentSchema = z.object({
   root: uuidSchema,
   number: z.number().int().positive(),
@@ -163,6 +169,7 @@ export const cardRecordResponseSchema = creditCardRecordSchema.safeExtend({
   ...id,
   creditCardId: uuidSchema,
   installment: installmentSchema.optional(),
+  cycleRule: cycleRuleSchema.optional(),
   walletRecordId: uuidSchema.optional(),
   statementId: uuidSchema.optional(),
 });

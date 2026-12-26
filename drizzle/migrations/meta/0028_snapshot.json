@@ -1,6 +1,4 @@
 {
-  "id": "b3ff24e3-c9a9-48cb-82b6-5acb99b47715",
-  "prevId": "46aff985-e7e0-49c6-8ee6-41ce788a4e5c",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -818,6 +816,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "cycle_rule": {
+          "name": "cycle_rule",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "installment": {
           "name": "installment",
           "type": "jsonb",
@@ -1195,6 +1199,12 @@
             },
             {
               "expression": "cycle_end",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "due_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -4258,8 +4268,10 @@
   "policies": {},
   "views": {},
   "_meta": {
-    "columns": {},
     "schemas": {},
-    "tables": {}
-  }
+    "tables": {},
+    "columns": {}
+  },
+  "id": "b3ff24e3-c9a9-48cb-82b6-5acb99b47715",
+  "prevId": "46aff985-e7e0-49c6-8ee6-41ce788a4e5c"
 }

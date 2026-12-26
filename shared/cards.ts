@@ -1,8 +1,9 @@
 import { isAfter, parseISO, isBefore } from "date-fns";
 
-import { proportionalMoneyCents, moneyTolerance } from "./money.js";
+import { proportionalMoneyCents, moneyTolerance, roundMoney } from "./money.js";
 import { isFinancialRecord } from "./record-status.js";
-import { dateKey } from "./dates.js";
+import { billingDate, creditCardCycleDates } from "./card-cycle.js";
+export { cardCycleDate, creditCardCycleDates } from "./card-cycle.js";
 import { isCategoryOrDescendant } from "./categories.js";
 
 import type {
@@ -14,11 +15,6 @@ import type {
   CreditCardStatement,
   CreditCardCategoryUsage,
 } from "./types.js";
-
-export function cardCycleDate(year: number, month: number, day: number) {
-  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-  return new Date(Date.UTC(year, month, Math.min(day, lastDay), 23, 59, 59, 999));
-}
 
 export function aggregateCurrencyAmounts(
   values: Array<{ currency: CurrencyCode; amount: number }>,
@@ -33,34 +29,18 @@ export function aggregateCurrencyAmounts(
     .sort((a, b) => a.currency.localeCompare(b.currency));
 }
 
-export function creditCardCycleDates(card: CreditCard, asOf: Date) {
-  const year = asOf.getUTCFullYear();
-  const month = asOf.getUTCMonth();
-  const closeThisMonth = cardCycleDate(year, month, card.closingDay);
-  const currentCycleEnd =
-    asOf <= closeThisMonth
-      ? closeThisMonth
-      : cardCycleDate(
-          new Date(Date.UTC(year, month + 1, 1)).getUTCFullYear(),
-          new Date(Date.UTC(year, month + 1, 1)).getUTCMonth(),
-          card.closingDay,
-        );
-  const lastClosingDate =
-    asOf <= closeThisMonth
-      ? cardCycleDate(
-          new Date(Date.UTC(year, month - 1, 1)).getUTCFullYear(),
-          new Date(Date.UTC(year, month - 1, 1)).getUTCMonth(),
-          card.closingDay,
-        )
-      : closeThisMonth;
-  const currentCycleStart = new Date(lastClosingDate.getTime() + 1);
-  const dueMonthOffset = card.dueDay > card.closingDay ? 0 : 1;
-  const dueMonth = new Date(
-    Date.UTC(lastClosingDate.getUTCFullYear(), lastClosingDate.getUTCMonth() + dueMonthOffset, 1),
-  );
-  const dueDate = cardCycleDate(dueMonth.getUTCFullYear(), dueMonth.getUTCMonth(), card.dueDay);
-
-  return { currentCycleStart, currentCycleEnd, lastClosingDate, dueDate };
+function appliedAmount(
+  payment: WalletDataset["creditCardPayments"][number],
+  allocations: WalletDataset["creditCardPaymentAllocations"],
+) {
+  if (!payment.statementId) return 0;
+  const matching = allocations.filter((a) => a.paymentId === payment.id);
+  return matching.length
+    ? Math.min(
+        payment.amountInLimitCurrency,
+        matching.reduce((n, a) => n + a.amountInLimitCurrency, 0),
+      )
+    : payment.amountInLimitCurrency;
 }
 
 // Refunds release payment credit for the other purchases on the same statement.
@@ -76,7 +56,7 @@ export function creditCardRemainingPurchases(
     exchangeRateToLimitCurrency: number;
     currency: CurrencyCode;
     occurredAt: string;
-    installment?: { close: string };
+    installment?: { close: string; due?: string; billingTimeZone?: CreditCard["billingTimeZone"] };
   }>,
   payments: WalletDataset["creditCardPayments"],
   allocations: WalletDataset["creditCardPaymentAllocations"],
@@ -91,11 +71,8 @@ export function creditCardRemainingPurchases(
     }
   const pools = new Map<string | undefined, number>();
   for (const payment of payments) {
-    const allocated = allocations.filter((allocation) => allocation.paymentId === payment.id);
-    const paid =
-      allocated.length > 0
-        ? allocated.reduce((sum, allocation) => sum + allocation.amountInLimitCurrency, 0)
-        : payment.amountInLimitCurrency;
+    if (!payment.statementId) continue;
+    const paid = appliedAmount(payment, allocations);
     pools.set(payment.statementId, (pools.get(payment.statementId) ?? 0) + paid);
   }
   return movements
@@ -109,11 +86,9 @@ export function creditCardRemainingPurchases(
       return {
         ...purchase,
         paidInLimitCurrency: used,
-        remaining:
-          Math.max(0, net - used) /
-          (purchase.installment
-            ? purchase.amountInLimitCurrency / purchase.amount
-            : purchase.exchangeRateToLimitCurrency),
+        remaining: purchase.installment
+          ? roundMoney(((net - used) * purchase.amount) / purchase.amountInLimitCurrency)
+          : Math.max(0, net - used) / purchase.exchangeRateToLimitCurrency,
       };
     });
 }
@@ -131,7 +106,7 @@ export function creditCardBankReservationRelease(
   const payments = dataset.creditCardPayments.filter(
     (payment) => !cutoff || !isAfter(parseISO(payment.occurredAt), cutoff),
   );
-  const paymentIds = new Set(payments.map((payment) => payment.id));
+  const paymentIds = new Set(payments.filter((p) => p.statementId).map((payment) => payment.id));
   const allocations = dataset.creditCardPaymentAllocations.filter((allocation) =>
     paymentIds.has(allocation.paymentId),
   );
@@ -213,6 +188,45 @@ export function cardFinancialMovements(dataset: WalletDataset, card: CreditCard)
   ];
 }
 
+export function presentCardSummary(
+  card: CreditCard,
+  asOf: Date,
+  values: {
+    usedLimit: number;
+    unassignedCredit: number;
+    statementCredit: number;
+    partial: boolean;
+    oldestDue?: Date;
+    dueZone?: CreditCard["billingTimeZone"];
+    currentCycle: CreditCardCurrencyAmount[];
+    outstanding: CreditCardCurrencyAmount[];
+    statementDue: CreditCardCurrencyAmount[];
+  },
+): CreditCardSummary {
+  const dates = creditCardCycleDates(card, asOf);
+  const { usedLimit, currentCycle, outstanding, statementDue, unassignedCredit, statementCredit } =
+    values;
+  const due = values.oldestDue ?? dates.dueDate;
+  const hasDue = statementDue.length > 0;
+  return {
+    card,
+    usedLimit,
+    availableLimit: card.creditLimit - usedLimit,
+    unassignedCredit,
+    statementCredit,
+    overLimit: usedLimit > card.creditLimit,
+    utilizationPercent: card.creditLimit > 0 ? (usedLimit / card.creditLimit) * 100 : 0,
+    currentCycleStart: billingDate(dates.currentCycleStart, card.billingTimeZone),
+    currentCycleEnd: billingDate(dates.currentCycleEnd, card.billingTimeZone),
+    lastClosingDate: billingDate(dates.lastClosingDate, card.billingTimeZone),
+    dueDate: billingDate(due, values.dueZone ?? card.billingTimeZone),
+    currentCycle,
+    outstanding,
+    statementDue,
+    status: hasDue && asOf > due ? "overdue" : hasDue && values.partial ? "partial" : "ok",
+  };
+}
+
 export function calculateCreditCardSummary(
   dataset: WalletDataset,
   card: CreditCard,
@@ -255,13 +269,22 @@ export function calculateCreditCardSummary(
         amount: record.kind === "refund" ? -record.amount : record.amount,
       })),
   );
+  const statements = new Map(
+    dataset.creditCardStatements.filter((s) => s.creditCardId === card.id).map((s) => [s.id, s]),
+  );
+  const dueParts = remainingPurchases.filter((record) => {
+    const statement = record.statementId ? statements.get(record.statementId) : undefined;
+    return (
+      record.remaining > 0 &&
+      (statement
+        ? parseISO(statement.closedAt) <= asOf
+        : record.installment
+          ? parseISO(record.installment.close) <= asOf
+          : parseISO(record.occurredAt) <= dates.lastClosingDate)
+    );
+  });
   const statementDue = aggregateCurrencyAmounts(
-    remainingPurchases
-      .filter(
-        (record) =>
-          !isAfter(parseISO(record.installment?.close ?? record.occurredAt), dates.lastClosingDate),
-      )
-      .map((record) => ({ currency: record.currency, amount: record.remaining })),
+    dueParts.map((record) => ({ currency: record.currency, amount: record.remaining })),
   );
   const purchaseLimitAmount = movements.reduce(
     (total, record) => total + (record.kind === "refund" ? -1 : 1) * record.amountInLimitCurrency,
@@ -271,33 +294,37 @@ export function calculateCreditCardSummary(
     (total, payment) => total + payment.amountInLimitCurrency,
     0,
   );
-  const usedLimit = Math.max(0, purchaseLimitAmount - paidLimitAmount);
-  const availableLimit = card.creditLimit - usedLimit;
-  const statementTotal = statementDue.reduce((total, item) => total + item.amount, 0);
-  const hasPayments = payments.length > 0;
-  const status =
-    usedLimit > card.creditLimit
-      ? "over_limit"
-      : statementTotal > 0 && asOf > dates.dueDate
-        ? "overdue"
-        : statementTotal > 0 && hasPayments
-          ? "partial"
-          : "ok";
-
-  return {
-    card,
-    usedLimit,
-    availableLimit,
-    utilizationPercent: card.creditLimit > 0 ? (usedLimit / card.creditLimit) * 100 : 0,
-    currentCycleStart: dates.currentCycleStart.toISOString().slice(0, 10),
-    currentCycleEnd: dateKey(dates.currentCycleEnd),
-    lastClosingDate: dateKey(dates.lastClosingDate),
-    dueDate: dateKey(dates.dueDate),
-    currentCycle,
+  const dueDates = dueParts
+    .flatMap((part) => {
+      const s = part.statementId ? statements.get(part.statementId) : undefined;
+      const due = s?.dueAt ?? part.installment?.due;
+      return due
+        ? [{ date: parseISO(due), id: s?.id, zone: part.installment?.billingTimeZone }]
+        : [];
+    })
+    .sort((a, b) => a.date.getTime() - b.date.getTime() || (a.id ?? "").localeCompare(b.id ?? ""));
+  const oldest = dueDates[0];
+  const applied = payments.reduce(
+    (n, p) => n + appliedAmount(p, dataset.creditCardPaymentAllocations),
+    0,
+  );
+  const used = remainingPurchases.reduce((n, r) => n + r.paidInLimitCurrency, 0);
+  return presentCardSummary(card, asOf, {
+    usedLimit: Math.max(0, purchaseLimitAmount - paidLimitAmount),
     outstanding,
+    currentCycle,
     statementDue,
-    status,
-  };
+    oldestDue: oldest?.date,
+    dueZone: oldest?.zone,
+    partial:
+      !!oldest?.id &&
+      payments.some(
+        (p) =>
+          p.statementId === oldest.id && appliedAmount(p, dataset.creditCardPaymentAllocations) > 0,
+      ),
+    unassignedCredit: roundMoney(paidLimitAmount - applied),
+    statementCredit: roundMoney(Math.max(0, applied - used)),
+  });
 }
 
 export function calculateCreditCardSummaries(dataset: WalletDataset, asOf: Date) {
@@ -332,7 +359,7 @@ export function calculateCreditCardStatementBalance(
   );
   const refundTotal = refunds.reduce((total, record) => total + record.amountInLimitCurrency, 0);
   const paidAmountInLimitCurrency = statementPayments.reduce(
-    (total, payment) => total + payment.amountInLimitCurrency,
+    (total, payment) => total + appliedAmount(payment, dataset.creditCardPaymentAllocations),
     0,
   );
   const totalAmountInLimitCurrency = Math.max(0, purchaseTotal - refundTotal);

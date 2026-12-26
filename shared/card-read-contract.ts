@@ -38,6 +38,56 @@ export const cardLedgerSchema = walletDatasetSchema.pick({
   creditCardPayments: true,
   creditCardPaymentAllocations: true,
 });
+export const scheduleQuery = z
+  .object({ walletId: uuidSchema.optional(), movementId: uuidSchema.optional() })
+  .refine((value) => Boolean(value.walletId) !== Boolean(value.movementId), {
+    message: "Select a purchase by one identifier.",
+  });
+export const cardScheduleSchema = z.object({
+  parts: z
+    .array(
+      z.object({
+        movement: walletDatasetSchema.shape.creditCardRecords.element,
+        paid: z.number(),
+        remaining: z.number(),
+      }),
+    )
+    .min(1)
+    .max(60),
+  lockedReason: z.enum(["payment", "refund", "archived"]).nullable(),
+});
+export type CardSchedule = z.infer<typeof cardScheduleSchema>;
+export type ScheduleQuery = z.infer<typeof scheduleQuery>;
+export const cardActivityQuery = z.object({
+  offset: z.coerce.number().int().min(0).max(10_000_000).default(0),
+});
+export const cardActivitySchema = z.object({
+  movements: walletDatasetSchema.shape.creditCardRecords,
+  payments: walletDatasetSchema.shape.creditCardPayments,
+  next: z.number().int().nonnegative().nullable(),
+  statements: z.array(
+    z.object({
+      statement: cardStatementResponseSchema,
+      totalAmountInLimitCurrency: z.number(),
+      paidAmountInLimitCurrency: z.number(),
+      dueAmountInLimitCurrency: z.number(),
+      currencyBreakdown: currencyAmounts,
+      upcomingPayments: z.number(),
+      installments: z.array(
+        z.object({
+          id: uuidSchema,
+          name: z.string(),
+          number: z.number(),
+          count: z.number(),
+          currency: currencySchema,
+          amount: z.number(),
+        }),
+      ),
+    }),
+  ),
+  forecast: z.array(z.object({ month: z.string(), currency: currencySchema, amount: z.number() })),
+});
+export type CardActivity = z.infer<typeof cardActivitySchema>;
 export type CardAgendaQuery = z.infer<typeof cardAgendaQuerySchema>;
 export type CardAgenda = z.infer<typeof cardAgendaSchema>;
 export type CardLedger = z.infer<typeof cardLedgerSchema>;

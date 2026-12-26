@@ -343,6 +343,7 @@ export const creditCardStatements = pgTable(
       table.creditCardId,
       table.cycleStart,
       table.cycleEnd,
+      table.dueAt,
     ),
   }),
 );
@@ -354,6 +355,7 @@ export const creditCardRecords = pgTable(
     creditCardId: uuid("credit_card_id")
       .notNull()
       .references(() => creditCards.id),
+    cycleRule: jsonb("cycle_rule").$type<import("../../shared/schemas/cards.js").CycleRule>(),
     installment: jsonb("installment").$type<CardInstallment>(),
     walletRecordId: uuid("wallet_record_id")
       .unique()

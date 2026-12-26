@@ -7,6 +7,7 @@ export interface TestPostgresConfig {
   port: number;
   user: string;
   password: string;
+  disposeWithCluster?: boolean;
 }
 
 declare module "vitest" {
@@ -50,7 +51,13 @@ export default async function setup(project: TestProject) {
       else reject(new Error(value.error ?? "Invalid PostgreSQL fixture response"));
     });
   });
-  project.provide("walletPostgres", config);
+  // On Windows DROP DATABASE forces a checkpoint and file deletion under
+  // concurrent test workers. Single runs dispose of the whole temp cluster
+  // immediately afterwards. Watch mode still reclaims each individual clone.
+  project.provide("walletPostgres", {
+    ...config,
+    disposeWithCluster: process.platform === "win32" && !project.config.watch,
+  });
   return async () => {
     if (worker.connected) worker.send({ type: "stop" });
     await closed;

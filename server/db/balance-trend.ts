@@ -12,7 +12,13 @@ export async function getBalanceTrend(db: Db, input: BalanceTrendQuery, now: Dat
     SELECT p.i,d.day::date AS day,(d.day::date-p.from_date+1) AS n FROM periods p CROSS JOIN LATERAL generate_series(p.from_date::timestamp,p.to_date::timestamp,interval '1 day') d(day)
   ), points AS (
     SELECT d.i,d.n,coalesce(b.balance,0) AS value FROM days d LEFT JOIN LATERAL (
-      ${accountBalanceMetricsSql(sql`((d.day+1)::timestamp AT TIME ZONE ${input.timeZone})`, now, input.accountId)}
+      ${accountBalanceMetricsSql(
+        sql`CASE WHEN d.day=(${now.toISOString()}::timestamptz AT TIME ZONE ${input.timeZone})::date
+  THEN ${now.toISOString()}::timestamptz+interval '1 microsecond'
+  ELSE ((d.day+1)::timestamp AT TIME ZONE ${input.timeZone}) END`,
+        now,
+        input.accountId,
+      )}
     ) b ON true
   ), chart AS (
     SELECT n,jsonb_build_object('day','Day '||n,'previousPrevious',max(value) FILTER(WHERE i=0),'previous',max(value) FILTER(WHERE i=1),'current',max(value) FILTER(WHERE i=2)) AS point FROM points GROUP BY n

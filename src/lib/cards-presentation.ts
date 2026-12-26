@@ -57,7 +57,16 @@ export function selectPendingCardStatements(
       return [
         {
           card,
-          statement,
+          statement: {
+            ...statement,
+            paidAt: undefined,
+            status:
+              parseISO(statement.dueAt) < asOf
+                ? ("overdue" as const)
+                : balance.paidAmountInLimitCurrency > 0
+                  ? ("partial" as const)
+                  : ("pending" as const),
+          },
           ...balance,
           daysUntilDue,
           urgency:

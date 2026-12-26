@@ -124,6 +124,7 @@ export async function inspectMigrationState(db: DbClient) {
       EXISTS(SELECT 1 FROM pg_index WHERE indexrelid=to_regclass('public.card_installment_number') AND indisunique AND indisvalid) AS numbered,
       EXISTS(SELECT 1 FROM pg_trigger WHERE tgname='protect_card_installment' AND tgrelid='credit_card_records'::regclass AND tgenabled IN ('O','A')) AS protected`),
     db.execute(sql`SELECT
+      (SELECT pg_get_indexdef(indexrelid) FROM pg_index WHERE indexrelid=to_regclass('public.credit_card_statements_card_cycle_idx') AND indisunique AND indisvalid) AS cycle_index,
       (SELECT count(*)::int FROM pg_constraint WHERE connamespace='public'::regnamespace AND conname IN
         ('records_debt_id_debts_id_fk','card_billing_time_zone_check','legacy_debt_exclusive','transfer_parts_bounds')) AS constraints,
       EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='records'::regclass AND confrelid='debts'::regclass
@@ -279,6 +280,7 @@ export async function inspectMigrationState(db: DbClient) {
   const integrity = results[10].rows[0];
   const integrityColumns = {
     "records.legacy_debt_id": "uuid",
+    "credit_card_records.cycle_rule": "jsonb",
     "debts.adjustments": "jsonb",
     "credit_cards.billing_time_zone": "text",
     "settings.local_classification_only": "boolean",
@@ -295,10 +297,14 @@ export async function inspectMigrationState(db: DbClient) {
       const row = columnDetails.get(key);
       return (
         row?.data_type === type &&
-        row.is_nullable === (key === "records.legacy_debt_id" ? "YES" : "NO")
+        row.is_nullable ===
+          (key === "records.legacy_debt_id" || key === "credit_card_records.cycle_rule"
+            ? "YES"
+            : "NO")
       );
     }) &&
     integrity?.debt_fk === true &&
+    String(integrity.cycle_index).endsWith("(credit_card_id, cycle_start, cycle_end, due_at)") &&
     integrity.constraints === 4 &&
     integrity.guards === 3 &&
     integrity.indexes === 2;
@@ -322,6 +328,7 @@ export async function inspectMigrationState(db: DbClient) {
     pending[0] === "0028_wallet_integrity" &&
     Object.keys(integrityColumns).every((key) => !columns.has(key)) &&
     integrity?.constraints === 0 &&
+    String(integrity.cycle_index).endsWith("(credit_card_id, cycle_start, cycle_end)") &&
     integrity.guards === 0 &&
     integrity.indexes === 0;
   const database = results[1].rows[0]?.database;

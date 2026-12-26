@@ -26,6 +26,9 @@ export function accountBalancesFromMetrics(
       totalBalance: metric?.totalBalance ?? unknown,
       reserved: metric?.reserved ?? unknown,
       freeBalance: metric?.freeBalance ?? unknown,
+      ...(metric?.projectedBalance === undefined
+        ? {}
+        : { projectedBalance: metric.projectedBalance }),
       balanceInPrimary: metric?.balanceInPrimary ?? unknown,
       totalBalanceInPrimary: metric?.totalBalanceInPrimary ?? unknown,
     };

@@ -1,3 +1,13 @@
+-- Two purchase agreements may close together and have different due dates.
+-- Keep all existing statements and their IDs, then swap the unique index in one transaction.
+ALTER TABLE credit_card_records ADD COLUMN cycle_rule jsonb;
+--> statement-breakpoint
+CREATE UNIQUE INDEX credit_card_statement_terms ON credit_card_statements(credit_card_id,cycle_start,cycle_end,due_at);
+--> statement-breakpoint
+DROP INDEX credit_card_statements_card_cycle_idx;
+--> statement-breakpoint
+ALTER INDEX credit_card_statement_terms RENAME TO credit_card_statements_card_cycle_idx;
+--> statement-breakpoint
 CREATE TABLE "wallet_transfer_parts" (
 	"transfer_id" uuid NOT NULL,
 	"owner" text NOT NULL,

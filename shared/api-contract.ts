@@ -8,9 +8,14 @@ import {
   commitRequest,
   restoreReceipt,
 } from "./backup-contract.js";
+import { archivePage, archiveParams, archiveQuery, restoreResult } from "./archive-contract.js";
 import { analyticsQuerySchema, analyticsSummarySchema } from "./analytics-contract.js";
 import {
   cardAgendaQuerySchema,
+  cardScheduleSchema,
+  scheduleQuery,
+  cardActivityQuery,
+  cardActivitySchema,
   cardAgendaSchema,
   cardCategoryUsageSchema,
   cardLedgerSchema,
@@ -139,10 +144,29 @@ const deletedResponse = z.object({ deleted: z.literal(true) });
 const currencyAmounts = z.array(
   z.object({ currency: z.enum(["UYU", "USD", "EUR", "BRL", "ARS"]), amount: z.number() }),
 );
+const cardSummary = z.object({
+  card: entities.cards,
+  usedLimit: z.number(),
+  availableLimit: z.number(),
+  utilizationPercent: z.number(),
+  overLimit: z.boolean().optional(),
+  unassignedCredit: z.number().optional(),
+  statementCredit: z.number().optional(),
+  currentCycleStart: z.string(),
+  currentCycleEnd: z.string(),
+  lastClosingDate: z.string(),
+  dueDate: z.string(),
+  currentCycle: currencyAmounts,
+  outstanding: currencyAmounts,
+  statementDue: currencyAmounts,
+  status: z.enum(["ok", "partial", "overdue", "over_limit"]),
+});
 const specialResponses = {
   "cards.agenda": cardAgendaSchema,
   "cards.categoryUsage": cardCategoryUsageSchema,
   "cards.ledger": cardLedgerSchema,
+  "cards.schedule": cardScheduleSchema,
+  "cards.activity": cardActivitySchema,
   "analytics.accountBalances": accountBalanceMetricsSchema,
   "analytics.goalProgress": goalProgressMetricsSchema,
   "wallet.reference": walletReferenceSchema,
@@ -161,6 +185,8 @@ const specialResponses = {
   "wallet.restore": walletDatasetSchema,
   "wallet.backup": walletBackupSchema,
   "wallet.exportPart": backupPart,
+  "archives.list": archivePage,
+  "archives.restore": restoreResult,
   "wallet.uploadPart": uploadReceipt,
   "wallet.commitRestore": restoreReceipt,
   "wallet.bootstrap": z.object({
@@ -196,20 +222,8 @@ const specialResponses = {
   "categories.merge": categoryMergeResultSchema,
   "cards.mailSettings": cardMailSettingsResponseSchema,
   "cards.replaceMailSettings": cardMailSettingsResponseSchema,
-  "cards.summary": z.object({
-    card: entities.cards,
-    usedLimit: z.number(),
-    availableLimit: z.number(),
-    utilizationPercent: z.number(),
-    currentCycleStart: z.string(),
-    currentCycleEnd: z.string(),
-    lastClosingDate: z.string(),
-    dueDate: z.string(),
-    currentCycle: currencyAmounts,
-    outstanding: currencyAmounts,
-    statementDue: currencyAmounts,
-    status: z.enum(["ok", "partial", "overdue", "over_limit"]),
-  }),
+  "cards.summary": cardSummary,
+  "cards.summaries": z.array(cardSummary),
 };
 type ResponseSchema<Id extends string> = Id extends keyof typeof specialResponses
   ? (typeof specialResponses)[Id]
@@ -372,6 +386,28 @@ export const apiOperations = [
     successStatus: 200,
     errors: [400, 401, 404, 500],
     summary: "Delete a template while preserving movements",
+  }),
+  op({
+    operationId: "archives.list",
+    method: "GET",
+    path: "/api/archives",
+    auth: "session",
+    stability: "stable",
+    query: archiveQuery,
+    successStatus: 200,
+    errors: [400, 401, 500],
+    summary: "Read archived items and historic orphan counts without changing data",
+  }),
+  op({
+    operationId: "archives.restore",
+    method: "POST",
+    path: "/api/archives/{kind}/{id}/restore",
+    auth: "session",
+    stability: "stable",
+    params: archiveParams,
+    successStatus: 200,
+    errors: [400, 401, 409, 422, 500],
+    summary: "Reactivate an archived item or safely reverse a payment void",
   }),
   op({
     operationId: "wallet.exportPart",
@@ -708,6 +744,16 @@ export const apiOperations = [
   }),
 
   op({
+    operationId: "cards.summaries",
+    method: "GET",
+    path: "/api/cards/summaries",
+    auth: "session",
+    stability: "stable",
+    successStatus: 200,
+    errors: [401, 500],
+    summary: "Aggregate all cards and their oldest unpaid statements without ledgers",
+  }),
+  op({
     operationId: "cards.agenda",
     method: "GET",
     path: "/api/cards/agenda",
@@ -728,6 +774,30 @@ export const apiOperations = [
     successStatus: 200,
     errors: [400, 401, 500],
     summary: "Aggregate frozen card purchases by root category",
+  }),
+  op({
+    operationId: "cards.schedule",
+    method: "GET",
+    path: "/api/cards/{id}/schedule",
+    auth: "session",
+    stability: "stable",
+    params: idParams,
+    query: scheduleQuery,
+    successStatus: 200,
+    errors: [400, 401, 404, 500],
+    summary: "Read one purchase and its installment balances after statement-wide allocations",
+  }),
+  op({
+    operationId: "cards.activity",
+    method: "GET",
+    path: "/api/cards/{id}/activity",
+    auth: "session",
+    stability: "stable",
+    params: idParams,
+    query: cardActivityQuery,
+    successStatus: 200,
+    errors: [400, 401, 500],
+    summary: "Page through purchases and payments with independent full statement balances",
   }),
   op({
     operationId: "cards.ledger",
@@ -851,6 +921,7 @@ export const apiOperations = [
     body: z.object({
       count: z.number().int().min(1).max(60),
       deferred: z.boolean(),
+      expectedClose: z.iso.datetime().optional(),
       total: z.number().positive(),
     }),
     successStatus: 200,

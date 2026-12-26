@@ -83,6 +83,9 @@ export const creditCardCurrencyAmountModelSchema = z.object({
 export const creditCardSummaryModelSchema = z.object({
   card: creditCardModelSchema,
   usedLimit: z.number().or(z.nan()),
+  overLimit: z.boolean().optional(),
+  unassignedCredit: z.number().optional(),
+  statementCredit: z.number().optional(),
   availableLimit: z.number().or(z.nan()),
   utilizationPercent: z.number().or(z.nan()),
   currentCycleStart: z.string(),
@@ -178,6 +181,7 @@ export const accountBalanceModelSchema = z.object({
   totalBalanceInPrimary: z.number().or(z.nan()),
   reserved: z.number().or(z.nan()),
   freeBalance: z.number().or(z.nan()),
+  projectedBalance: z.number().optional(),
 });
 export const goalProgressModelSchema = z.object({
   goal: goalModelSchema,

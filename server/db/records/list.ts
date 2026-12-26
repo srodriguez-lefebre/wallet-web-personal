@@ -14,20 +14,14 @@ import {
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
+import { effectivePositions } from "../cards/positions.js";
 import { categoryMatchesKind } from "../../../shared/categories.js";
 import { isReviewCategory } from "../../../shared/record-review.js";
 import { creditCardRecordSchema } from "../../../shared/schemas.js";
 import { decodeRecordCursor, encodeRecordCursor } from "../../api/record-cursor.js";
 import { categoryReadColumns } from "../category-metadata.js";
 import { groupGoalAssociations, groupIds, mapRecord } from "../mappers.js";
-import {
-  categories,
-  creditCardRecords,
-  ingestionEvents,
-  recordGoals,
-  records,
-  recordTags,
-} from "../schema.js";
+import { categories, ingestionEvents, recordGoals, records, recordTags } from "../schema.js";
 import { lowercaseSql, normalizedSearchSql } from "./search.js";
 
 import type { WalletRecord } from "../../../shared/types.js";
@@ -79,6 +73,8 @@ export async function listRecords(
   db: Db,
   filters: {
     type?: string;
+    installmentsOnly?: "true";
+    spendingBasis?: "statement" | "purchase";
     accountId?: string;
     creditCardId?: string;
     categoryId?: string;
@@ -163,21 +159,42 @@ export async function listRecords(
     clauses.push(
       sql`strpos(${lowercaseSql(sql`coalesce(${records.note},'')`)}, ${filters.note.trim().toLowerCase()}) > 0`,
     );
-  if (filters.from)
+  const withinPeriod = (date: ReturnType<typeof sql>) => sql`true
+     ${filters.from ? sql`AND ${date}>=(${filters.from}::date::timestamp AT TIME ZONE ${filters.timeZone ?? "UTC"})` : sql``}
+     ${filters.to ? sql`AND ${date}<((${filters.to}::date+1)::timestamp AT TIME ZONE ${filters.timeZone ?? "UTC"})` : sql``}`;
+  if (filters.installmentsOnly)
     clauses.push(
-      filters.timeZone
-        ? sql`${records.occurredAt} >= (${filters.from}::date::timestamp AT TIME ZONE ${filters.timeZone})`
-        : gte(records.occurredAt, new Date(`${filters.from}T00:00:00.000Z`)),
+      sql`EXISTS(SELECT 1 FROM credit_card_records p WHERE p.wallet_record_id=${records.id} AND p.deleted_at IS NULL AND p.installment IS NOT NULL)`,
     );
-  if (filters.to) {
-    if (filters.timeZone)
+  if (filters.spendingBasis) {
+    clauses.push(sql`${records.paymentStatus}<>'cancelled'`);
+    if (!filters.accountId)
+      clauses.push(sql`(coalesce((SELECT include_hidden_accounts_in_reports FROM settings LIMIT 1),false)
+      OR (${records.accountId} IS NULL AND ${records.destinationAccountId} IS NULL)
+      OR EXISTS(SELECT 1 FROM accounts a WHERE a.id IN(${records.accountId},${records.destinationAccountId}) AND a.deleted_at IS NULL AND a.is_visible))`);
+  }
+  // Paginate original purchases once, even if several closes fall in the selected range.
+  if (filters.spendingBasis === "statement") {
+    clauses.push(
+      sql`${records.id} IN (SELECT v.id FROM spending_records v WHERE v.deleted_at IS NULL AND ${withinPeriod(sql`v.occurred_at`)})`,
+    );
+  } else {
+    if (filters.from)
       clauses.push(
-        sql`${records.occurredAt} < ((${filters.to}::date + 1)::timestamp AT TIME ZONE ${filters.timeZone})`,
+        filters.timeZone
+          ? sql`${records.occurredAt} >= (${filters.from}::date::timestamp AT TIME ZONE ${filters.timeZone})`
+          : gte(records.occurredAt, new Date(`${filters.from}T00:00:00.000Z`)),
       );
-    else {
-      const exclusiveEnd = new Date(`${filters.to}T00:00:00.000Z`);
-      exclusiveEnd.setUTCDate(exclusiveEnd.getUTCDate() + 1);
-      clauses.push(lt(records.occurredAt, exclusiveEnd));
+    if (filters.to) {
+      if (filters.timeZone)
+        clauses.push(
+          sql`${records.occurredAt} < ((${filters.to}::date + 1)::timestamp AT TIME ZONE ${filters.timeZone})`,
+        );
+      else {
+        const exclusiveEnd = new Date(`${filters.to}T00:00:00.000Z`);
+        exclusiveEnd.setUTCDate(exclusiveEnd.getUTCDate() + 1);
+        clauses.push(lt(records.occurredAt, exclusiveEnd));
+      }
     }
   }
   if (filters.cursor) {
@@ -219,36 +236,34 @@ export async function listRecords(
       : [],
     recordIds.length
       ? db
-          .select({
-            walletRecordId: creditCardRecords.walletRecordId,
-            kind: creditCardRecords.kind,
-            installment: creditCardRecords.installment,
-            // Match the card ledger's FIFO allocation across the whole statement,
-            // including purchases outside this page and excluding future payments.
-            paid: sql<number | null>`CASE WHEN ${creditCardRecords.installment} IS NOT NULL THEN (
-              SELECT count(*)::int FROM credit_card_records part
-              WHERE part.installment IS NOT NULL AND part.deleted_at IS NULL
-                AND part.installment->>'root' = ${creditCardRecords.id}::text
-                AND part.statement_id IS NOT NULL
-                AND (SELECT sum(coalesce((SELECT sum(a.amount_in_limit_currency)
-                     FROM credit_card_payment_allocations a WHERE a.payment_id=pay.id),pay.amount_in_limit_currency))
-                     FROM credit_card_payments pay WHERE pay.statement_id=part.statement_id
-                       AND pay.deleted_at IS NULL AND pay.occurred_at<=${new Date().toISOString()}::timestamptz)
-                 >= (SELECT sum(greatest(0,p.amount_in_limit_currency-coalesce((
-                       SELECT sum(r.amount_in_limit_currency) FROM credit_card_records r
-                       WHERE r.original_record_id=p.id AND r.kind='refund' AND r.deleted_at IS NULL
-                     ),0))) FROM credit_card_records p
-                     WHERE p.statement_id=part.statement_id AND p.kind='purchase' AND p.deleted_at IS NULL
-                       AND (p.occurred_at,p.id)<=(part.occurred_at,part.id))
-            ) END`,
-          })
-          .from(creditCardRecords)
-          .where(
-            and(
-              isNull(creditCardRecords.deletedAt),
-              inArray(creditCardRecords.walletRecordId, recordIds),
-            ),
+          .execute<{
+            walletRecordId: string;
+            kind: string;
+            count: number | null;
+            paid: number | null;
+            locked: WalletRecord["cardLock"] | null;
+            billed: WalletRecord["billedInstallments"] | null;
+          }>(
+            sql`WITH linked AS (
+      SELECT id,wallet_record_id,credit_card_id,kind,installment,statement_id FROM credit_card_records WHERE deleted_at IS NULL AND wallet_record_id IN (${sql.join(
+        recordIds.map((id) => sql`${id}::uuid`),
+        sql`,`,
+      )})
+    ),${effectivePositions(new Date(), sql`credit_card_id IN (SELECT credit_card_id FROM linked WHERE installment IS NOT NULL)`)},
+    progress AS (SELECT installment->>'root' AS root,count(*) FILTER(WHERE statement_id IS NOT NULL AND remaining_limit=0)::int AS paid
+      FROM card_positions WHERE installment IS NOT NULL GROUP BY installment->>'root')
+    SELECT l.wallet_record_id AS "walletRecordId",l.kind,(l.installment->>'count')::int AS count,
+     CASE WHEN l.installment IS NOT NULL THEN coalesce(p.paid,0) END AS paid,
+     CASE WHEN EXISTS(SELECT 1 FROM credit_card_records r WHERE r.original_record_id=l.id AND r.deleted_at IS NULL) THEN 'refund'
+          WHEN EXISTS(SELECT 1 FROM credit_card_payments pay WHERE pay.statement_id=l.statement_id AND pay.deleted_at IS NULL) THEN 'payment' END AS locked,
+     ${
+       filters.spendingBasis === "statement"
+         ? sql`(SELECT jsonb_agg(jsonb_build_object('number',(m.installment->>'number')::int,'amount',m.amount,'close',m.installment->>'close') ORDER BY (m.installment->>'number')::int)
+         FROM credit_card_records m WHERE m.deleted_at IS NULL AND m.installment->>'root'=l.id::text AND ${withinPeriod(sql`(m.installment->>'close')::timestamptz`)})`
+         : sql`NULL`
+     } AS billed FROM linked l LEFT JOIN progress p ON p.root=l.id::text`,
           )
+          .then((res) => res.rows)
       : [],
     listReviewSuggestions(db, reviewIds),
   ]);
@@ -265,8 +280,10 @@ export async function listRecords(
   return {
     items: pageRows.map((record) => ({
       ...mapRecord(record, tagIdsByRecord, goalAssociationsByRecord),
-      installmentCount: links.get(record.id)?.installment?.count,
+      cardLock: links.get(record.id)?.locked ?? undefined,
+      installmentCount: links.get(record.id)?.count ?? undefined,
       installmentsPaid: links.get(record.id)?.paid ?? undefined,
+      billedInstallments: links.get(record.id)?.billed ?? undefined,
       linkedCardRecordKind: linkedKinds.get(record.id),
       suggestedCategoryId: suggestions.get(record.id),
     })),

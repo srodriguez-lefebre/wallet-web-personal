@@ -75,8 +75,8 @@ beforeAll(async () => {
   ];
   for (const row of rows)
     await fixture.pool.query(
-      "INSERT INTO records(type,amount,currency,occurred_at,exchange_rate_to_primary,payment_status,account_id,counterparty_name,deleted_at,category_id,payment_type,account_amount) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'debit',5)",
-      [...row, category],
+      "INSERT INTO records(type,amount,currency,occurred_at,exchange_rate_to_primary,payment_status,account_id,counterparty_name,deleted_at,category_id,payment_type,account_amount) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'debit',$11)",
+      [...row, category, row[2] === "UYU" ? row[1] : 5],
     );
   await fixture.pool.query(
     "INSERT INTO budgets(name,limit_amount,currency,color) VALUES('Primary',1000,'UYU','blue'),('Bridge FX',100,'EUR','blue')",

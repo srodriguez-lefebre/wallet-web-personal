@@ -110,16 +110,10 @@ export async function payCreditCardStatement(
           (payment_id, credit_card_record_id, amount, amount_in_limit_currency)
         SELECT payment.id, d.id, CASE WHEN d.installment IS NOT NULL THEN d.allocated*d.amount/nullif(d.amount_in_limit_currency,0) ELSE d.allocated / d.exchange_rate_to_limit_currency END, d.allocated
         FROM drafts d CROSS JOIN payment WHERE d.allocated > 0 RETURNING id
-      ), status_update AS (
-        UPDATE credit_card_statements s SET
-          status = CASE WHEN t.total - t.paid - ${limitAmount}::numeric <= 0 THEN 'paid'
-            WHEN s.due_at < now() THEN 'overdue' ELSE 'partial' END,
-          paid_at = CASE WHEN t.total - t.paid - ${limitAmount}::numeric <= 0 THEN ${input.occurredAt}::timestamptz ELSE NULL END,
-          updated_at = now()
-        FROM totals t, payment WHERE s.id = payment.statement_id RETURNING s.id
       ) SELECT id FROM payment UNION ALL
         SELECT id FROM credit_card_payments WHERE idempotency_key = ${idempotencyKey} AND request_hash = ${requestHash}
     `),
+      refreshCreditCardStatements(db, creditCardId),
     ]);
     result = batch[2];
   } catch (error) {

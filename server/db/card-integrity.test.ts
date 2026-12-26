@@ -16,6 +16,7 @@ import {
   creditCardStatementStatusAfterPaymentChange,
 } from "../../shared/cards.js";
 import { recordPatchSchema } from "../../shared/schemas.js";
+import { restoreArchive } from "./archives.js";
 import { createDb } from "./client.js";
 import {
   createCreditCardPayment,
@@ -118,6 +119,53 @@ const refund = (originalRecordId: string, amount: number) =>
     accountImpactAtCreation: false,
     occurredAt: new Date().toISOString(),
   });
+test("one create or edit writes the exact draft and schedule or rolls both back", async () => {
+  const db = createDb();
+  const input = {
+    type: "expense" as const,
+    amount: 100,
+    currency: "UYU" as const,
+    accountId,
+    creditCardId: cardId,
+    categoryId,
+    tagIds: [],
+    goalIds: [],
+    goalAssociations: [],
+    paymentType: "credit" as const,
+    paymentStatus: "cleared" as const,
+    occurredAt: "2020-06-01T12:00:00Z",
+  };
+  const installments = { count: 3, deferred: false };
+  const edited = await createRecord(db, input);
+  await updateRecord(db, edited.id, { amount: 150, installments });
+  const created = await createRecord(db, { ...input, amount: 120, installments });
+  const data = await getWalletDataset(db);
+  expect(data.records.find((r) => r.id === edited.id)?.amount).toBe(150);
+  expect(data.creditCardRecords).toHaveLength(6);
+  for (const [walletId, charge] of [
+    [edited.id, 50],
+    [created.id, 40],
+  ] as const) {
+    const root = data.creditCardRecords.find((m) => m.walletRecordId === walletId)!;
+    const parts = data.creditCardRecords.filter((m) => m.installment?.root === root.id);
+    expect(parts.map((m) => m.amount)).toEqual([charge, charge, charge]);
+    expect(parts.map((m) => m.accountAmount)).toEqual([charge, charge, charge]);
+  }
+  const another = await createRecord(db, input);
+  await expect(
+    updateRecord(db, another.id, {
+      amount: 80,
+      installments: { ...installments, expectedClose: "2080-01-01T00:00:00Z" },
+    }),
+  ).rejects.toThrow(/cycle/);
+  await payCreditCardStatement(db, cardId, data.creditCardStatements[0]!.id, payment(15));
+  await expect(updateRecord(db, another.id, { amount: 81, installments })).rejects.toThrow();
+  await expect(createRecord(db, { ...input, amount: 82, installments })).rejects.toThrow();
+  const end = await getWalletDataset(db);
+  expect(end.records.find((r) => r.id === another.id)?.amount).toBe(100);
+  expect(end.records).toHaveLength(3);
+  expect(end.creditCardRecords).toHaveLength(7);
+});
 test("refund edits cannot exceed a purchase including sibling refunds", async () => {
   const original = await purchase();
   const first = await refund(original.id, 40);
@@ -193,6 +241,24 @@ test("a paid purchase keeps its money but allows descriptive changes, and a void
   const history = await getWalletBackup(db);
   expect(history.creditCardPayments).toHaveLength(1);
   expect(history.creditCardPaymentAllocations).toHaveLength(1);
+});
+test("undoing a void reuses the original payment and rejects a new replacement payment", async () => {
+  const db = createDb();
+  await purchase();
+  const [statement] = await listCreditCardStatements(db, cardId);
+  const original = await payCreditCardStatement(db, cardId, statement!.id, payment());
+  await deleteCreditCardPayment(db, cardId, original.id);
+  await restoreArchive(db, { kind: "cardPayments", id: original.id });
+  const restored = await getWalletDataset(db);
+  expect(restored.creditCardPayments[0]?.id).toBe(original.id);
+  expect(restored.creditCardPaymentAllocations).toHaveLength(1);
+  expect(restored.creditCardStatements[0]?.status).toBe("paid");
+  await deleteCreditCardPayment(db, cardId, original.id);
+  await payCreditCardStatement(db, cardId, statement!.id, payment());
+  await expect(restoreArchive(db, { kind: "cardPayments", id: original.id })).rejects.toThrow(
+    /changed/,
+  );
+  expect((await getWalletDataset(db)).creditCardPayments).toHaveLength(1);
 });
 test("a retroactive purchase reopens a paid statement and date edits reassign its cycle", async () => {
   await purchase();

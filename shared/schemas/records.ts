@@ -144,14 +144,35 @@ export const resolvedRecordSchema = recordSchema.safeExtend({
 
 // Creation is narrower than durable history: refunds require their original
 // purchase and are created by the dedicated Cards action.
-export const recordCreateSchema = recordSchema.superRefine((value, context) => {
-  if (value.creditCardId && value.type !== "expense")
-    context.addIssue({
-      code: "custom",
-      path: ["creditCardId"],
-      message: "Use the Cards refund action for a credit-card refund; transfers cannot use a card.",
-    });
+export const purchasePlanSchema = z.object({
+  count: z.number().int().min(2).max(60),
+  deferred: z.boolean(),
+  expectedClose: instantSchema.optional(),
 });
+export type PurchasePlan = z.infer<typeof purchasePlanSchema>;
+export const recordCreateSchema = recordSchema
+  .safeExtend({ installments: purchasePlanSchema.optional() })
+  .superRefine((value, context) => {
+    if (
+      value.installments &&
+      (!value.creditCardId ||
+        !value.categoryId ||
+        value.paymentType !== "credit" ||
+        value.paymentStatus === "cancelled")
+    )
+      context.addIssue({
+        code: "custom",
+        path: ["installments"],
+        message: "Choose an active credit purchase and category.",
+      });
+    if (value.creditCardId && value.type !== "expense")
+      context.addIssue({
+        code: "custom",
+        path: ["creditCardId"],
+        message:
+          "Use the Cards refund action for a credit-card refund; transfers cannot use a card.",
+      });
+  });
 
 export const merchantCorrectionSchema = z.object({
   savedAt: instantSchema,
@@ -159,6 +180,7 @@ export const merchantCorrectionSchema = z.object({
 });
 
 export const recordPatchSchema = nonEmptyPatch({
+  installments: purchasePlanSchema.optional(),
   type: recordTypeSchema.optional(),
   amount: positiveMoneySchema.optional(),
   currency: currencySchema.optional(),
@@ -203,6 +225,8 @@ export const recordFiltersSchema = z
     searchMode: z.enum(["legacy", "wallet"]).optional(),
     note: z.string().trim().min(1).max(1000).optional(),
     categoryMode: z.enum(["exact", "descendants"]).optional(),
+    installmentsOnly: z.literal("true").optional(),
+    spendingBasis: z.enum(["statement", "purchase"]).optional(),
     timeZone: timeZoneSchema.optional(),
     paymentStatus: z.enum(["all", "cleared", "pending", "needs_review", "cancelled"]).optional(),
     from: dateOnlySchema.optional(),
@@ -236,8 +260,19 @@ export const walletRecordResponseSchema = z.object({
   importHistory: z.array(z.string()).optional(),
   suggestedCategoryId: uuidSchema.optional(),
   merchantCorrection: merchantCorrectionSchema.optional(),
+  cardLock: z.enum(["payment", "refund"]).optional(),
   installmentCount: z.number().int().optional(),
   installmentsPaid: z.number().int().nonnegative().optional(),
+  billedInstallments: z
+    .array(
+      z.object({
+        number: z.number().int().positive(),
+        amount: z.number().positive(),
+        close: instantSchema,
+      }),
+    )
+    .max(60)
+    .optional(),
   linkedCardRecordKind: z.enum(["purchase", "refund"]).optional(),
 });
 

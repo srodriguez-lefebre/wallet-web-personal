@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { installmentAmount, schedule } from "../card-installments.js";
 import { instantSchema } from "./instant.js";
 import { recordTemplateSchema } from "./templates.js";
 import { nonnegativeMoneySchema, id, currencySchema, uuidSchema } from "./common.js";
@@ -176,33 +177,97 @@ export const walletBackupSchema = walletDatasetSchema
       group.push(item);
       plans.set(item.installment.root, group);
     }
+    const cards = new Set(dataset.creditCards.map((c) => c.id));
+    const statements = new Map(dataset.creditCardStatements.map((s) => [s.id, s]));
+    const purchases = new Map(dataset.records.map((r) => [r.id, r]));
+    const indexById = new Map(dataset.creditCardRecords.map((m, i) => [m.id, i]));
+    const refunded = new Set(
+      dataset.creditCardRecords
+        .filter((m) => !m.deletedAt && m.kind === "refund")
+        .map((m) => m.originalRecordId),
+    );
     for (const [id, parts] of plans) {
       parts.sort((a, b) => a.installment!.number - b.installment!.number);
       const first = parts[0]!,
         plan = first.installment!;
-      const sum = (key: "amount" | "amountInLimitCurrency" | "accountAmount") =>
-        parts.reduce((n, row) => n + Math.round((row[key] ?? 0) * 100), 0);
+      const wallet = first.walletRecordId ? purchases.get(first.walletRecordId) : undefined;
+      // Version 0027 used UTC and did not store the terms. Consecutive
+      // months establish the original day even across February's short close.
+      const legacyDay = (key: "close" | "due") =>
+        parts.reduce((max, p) => Math.max(max, new Date(p.installment![key]).getUTCDate()), 1);
+      const rule = {
+        closingDay: plan.closingDay ?? legacyDay("close"),
+        dueDay: plan.dueDay ?? legacyDay("due"),
+        billingTimeZone: plan.billingTimeZone ?? ("UTC" as const),
+      };
+      const expected = schedule(rule, first.occurredAt, plan.total, plan.count, plan.deferred);
+      const same = (a: string, b: string) => Date.parse(a) === Date.parse(b);
       if (
         first.id !== id ||
+        !cards.has(first.creditCardId) ||
         parts.length !== plan.count ||
-        sum("amount") !== Math.round(plan.total * 100) ||
-        sum("amountInLimitCurrency") !== Math.round(plan.limitTotal * 100) ||
-        sum("accountAmount") !== Math.round((plan.accountTotal ?? 0) * 100) ||
-        parts.some(
-          (part, i) =>
+        [plan.closingDay, plan.dueDay, plan.billingTimeZone].filter((v) => v !== undefined).length %
+          3 !==
+          0 ||
+        plan.linked !== Boolean(first.walletRecordId) ||
+        (first.accountImpactAtCreation && (!first.accountId || !plan.accountTotal)) ||
+        (first.walletRecordId &&
+          (!wallet ||
+            wallet.deletedAt ||
+            wallet.paymentStatus === "cancelled" ||
+            wallet.type !== "expense" ||
+            wallet.amount !== plan.total ||
+            wallet.currency !== first.currency ||
+            wallet.creditCardId !== first.creditCardId ||
+            wallet.accountId !== first.accountId ||
+            (wallet.accountId && (wallet.accountAmount ?? wallet.amount) !== plan.accountTotal) ||
+            (wallet.amountInLimitCurrency ?? wallet.amount) !== plan.limitTotal ||
+            !same(wallet.occurredAt, first.occurredAt))) ||
+        parts.some((part, i) => {
+          const item = part.installment!,
+            date = expected[i]!;
+          const statement = part.statementId ? statements.get(part.statementId) : undefined;
+          return (
             part.kind !== "purchase" ||
+            part.originalRecordId !== undefined ||
+            refunded.has(part.id) ||
             part.creditCardId !== first.creditCardId ||
+            part.accountId !== first.accountId ||
+            part.accountImpactAtCreation !== first.accountImpactAtCreation ||
             part.currency !== first.currency ||
-            part.installment!.number !== i + 1 ||
-            part.installment!.count !== plan.count ||
-            part.installment!.linked !== Boolean(first.walletRecordId) ||
-            (i > 0 && !!part.walletRecordId),
-        )
+            part.exchangeRateToLimitCurrency !== first.exchangeRateToLimitCurrency ||
+            !same(part.occurredAt, first.occurredAt) ||
+            item.number !== i + 1 ||
+            item.count !== plan.count ||
+            item.linked !== plan.linked ||
+            item.total !== plan.total ||
+            item.limitTotal !== plan.limitTotal ||
+            item.accountTotal !== plan.accountTotal ||
+            item.deferred !== plan.deferred ||
+            item.closingDay !== plan.closingDay ||
+            item.dueDay !== plan.dueDay ||
+            item.billingTimeZone !== plan.billingTimeZone ||
+            !same(item.close, date.close) ||
+            !same(item.due, date.due) ||
+            part.amount !== date.amount ||
+            part.amountInLimitCurrency !== installmentAmount(plan.limitTotal, plan.count, i) ||
+            part.accountAmount !==
+              (plan.accountTotal === undefined
+                ? undefined
+                : installmentAmount(plan.accountTotal, plan.count, i)) ||
+            (i > 0 && !!part.walletRecordId) ||
+            (!!part.statementId &&
+              (!statement ||
+                statement.creditCardId !== part.creditCardId ||
+                !same(statement.cycleEnd, item.close) ||
+                !same(statement.dueAt, item.due)))
+          );
+        })
       )
         ctx.addIssue({
           code: "custom",
-          path: ["creditCardRecords"],
-          message: "Incomplete or inconsistent card installment schedule",
+          path: ["creditCardRecords", indexById.get(first.id)!, "installment"],
+          message: `Incomplete or inconsistent card installment schedule (${id})`,
         });
     }
     dataset.cardMailSettings?.forEach((settings, index) => {

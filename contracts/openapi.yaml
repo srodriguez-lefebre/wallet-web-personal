@@ -557,6 +557,8 @@ paths:
                             - "null"
                         freeBalance:
                           type: number
+                        projectedBalance:
+                          type: number
                         reserved:
                           type: number
                         totalBalance:
@@ -1228,6 +1230,8 @@ paths:
                         type: string
                       income:
                         type: number
+                      installmentMonth:
+                        type: string
                       monthlySeries:
                         items:
                           additionalProperties: false
@@ -1274,6 +1278,25 @@ paths:
                           - BRL
                           - ARS
                         type: string
+                      scheduledInstallments:
+                        items:
+                          additionalProperties: false
+                          properties:
+                            amount:
+                              type: number
+                            currency:
+                              enum:
+                                - UYU
+                                - USD
+                                - EUR
+                                - BRL
+                                - ARS
+                              type: string
+                          required:
+                            - currency
+                            - amount
+                          type: object
+                        type: array
                       timeZone:
                         type: string
                       to:
@@ -1327,6 +1350,242 @@ paths:
       summary: Aggregate frozen record values, categories, monthly totals and budget usage
       tags:
         - analytics
+      x-stability: stable
+  /api/archives:
+    get:
+      operationId: archives.list
+      parameters:
+        - in: query
+          name: kind
+          required: false
+          schema:
+            enum:
+              - accounts
+              - categories
+              - tags
+              - cards
+              - debts
+              - recurringDebts
+              - goals
+              - budgets
+              - investments
+              - installmentPlans
+              - cardPayments
+              - records
+            type: string
+        - in: query
+          name: offset
+          required: true
+          schema:
+            default: 0
+            maximum: 10000000
+            minimum: 0
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $schema: https://json-schema.org/draft/2020-12/schema
+                    additionalProperties: false
+                    properties:
+                      historicReferences:
+                        maximum: 9007199254740991
+                        minimum: 0
+                        type: integer
+                      items:
+                        items:
+                          additionalProperties: false
+                          properties:
+                            amount:
+                              type:
+                                - number
+                                - "null"
+                            blocked:
+                              type:
+                                - string
+                                - "null"
+                            currency:
+                              anyOf:
+                                - enum:
+                                    - UYU
+                                    - USD
+                                    - EUR
+                                    - BRL
+                                    - ARS
+                                  type: string
+                                - type: "null"
+                            deletedAt:
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                              type: string
+                            id:
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                              type: string
+                            kind:
+                              enum:
+                                - accounts
+                                - categories
+                                - tags
+                                - cards
+                                - debts
+                                - recurringDebts
+                                - goals
+                                - budgets
+                                - investments
+                                - installmentPlans
+                                - cardPayments
+                                - records
+                              type: string
+                            name:
+                              type: string
+                          required:
+                            - kind
+                            - id
+                            - name
+                            - deletedAt
+                            - amount
+                            - currency
+                            - blocked
+                          type: object
+                        type: array
+                      next:
+                        anyOf:
+                          - exclusiveMinimum: 0
+                            maximum: 9007199254740991
+                            type: integer
+                          - type: "null"
+                      total:
+                        maximum: 9007199254740991
+                        minimum: 0
+                        type: integer
+                    required:
+                      - items
+                      - total
+                      - next
+                      - historicReferences
+                    type: object
+                  error:
+                    type: "null"
+                required:
+                  - data
+                  - error
+                type: object
+          description: Success
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Error 400
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Error 401
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Error 500
+      security:
+        - sessionBearer: []
+      summary: Read archived items and historic orphan counts without changing data
+      tags:
+        - archives
+      x-stability: stable
+  /api/archives/{kind}/{id}/restore:
+    post:
+      operationId: archives.restore
+      parameters:
+        - in: path
+          name: kind
+          required: true
+          schema:
+            enum:
+              - accounts
+              - categories
+              - tags
+              - cards
+              - debts
+              - recurringDebts
+              - goals
+              - budgets
+              - investments
+              - installmentPlans
+              - cardPayments
+              - records
+            type: string
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $schema: https://json-schema.org/draft/2020-12/schema
+                    additionalProperties: false
+                    properties:
+                      restored:
+                        const: true
+                        type: boolean
+                    required:
+                      - restored
+                    type: object
+                  error:
+                    type: "null"
+                required:
+                  - data
+                  - error
+                type: object
+          description: Success
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Error 400
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Error 401
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Error 409
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Error 422
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Error 500
+      security:
+        - sessionBearer: []
+      summary: Reactivate an archived item or safely reverse a payment void
+      tags:
+        - archives
       x-stability: stable
   /api/auth/lock-all:
     post:
@@ -2526,6 +2785,207 @@ paths:
       tags:
         - cards
       x-stability: stable
+  /api/cards/summaries:
+    get:
+      operationId: cards.summaries
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $schema: https://json-schema.org/draft/2020-12/schema
+                    items:
+                      additionalProperties: false
+                      properties:
+                        availableLimit:
+                          type: number
+                        card:
+                          additionalProperties: false
+                          properties:
+                            billingTimeZone:
+                              enum:
+                                - UTC
+                                - America/Montevideo
+                              type: string
+                            closingDay:
+                              maximum: 31
+                              minimum: 1
+                              type: integer
+                            color:
+                              minLength: 1
+                              type: string
+                            creditLimit:
+                              exclusiveMinimum: 0
+                              type: number
+                            dueDay:
+                              maximum: 31
+                              minimum: 1
+                              type: integer
+                            icon:
+                              minLength: 1
+                              type: string
+                            id:
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                              type: string
+                            isActive:
+                              type: boolean
+                            issuer:
+                              minLength: 1
+                              type: string
+                            lastFour:
+                              pattern: ^\d{4}$
+                              type: string
+                            limitCurrency:
+                              enum:
+                                - UYU
+                                - USD
+                                - EUR
+                                - BRL
+                                - ARS
+                              type: string
+                            name:
+                              minLength: 1
+                              type: string
+                            note:
+                              type: string
+                          required:
+                            - name
+                            - issuer
+                            - lastFour
+                            - creditLimit
+                            - limitCurrency
+                            - closingDay
+                            - dueDay
+                            - color
+                            - icon
+                            - isActive
+                            - id
+                          type: object
+                        currentCycle:
+                          items:
+                            additionalProperties: false
+                            properties:
+                              amount:
+                                type: number
+                              currency:
+                                enum:
+                                  - UYU
+                                  - USD
+                                  - EUR
+                                  - BRL
+                                  - ARS
+                                type: string
+                            required:
+                              - currency
+                              - amount
+                            type: object
+                          type: array
+                        currentCycleEnd:
+                          type: string
+                        currentCycleStart:
+                          type: string
+                        dueDate:
+                          type: string
+                        lastClosingDate:
+                          type: string
+                        outstanding:
+                          items:
+                            additionalProperties: false
+                            properties:
+                              amount:
+                                type: number
+                              currency:
+                                enum:
+                                  - UYU
+                                  - USD
+                                  - EUR
+                                  - BRL
+                                  - ARS
+                                type: string
+                            required:
+                              - currency
+                              - amount
+                            type: object
+                          type: array
+                        overLimit:
+                          type: boolean
+                        statementCredit:
+                          type: number
+                        statementDue:
+                          items:
+                            additionalProperties: false
+                            properties:
+                              amount:
+                                type: number
+                              currency:
+                                enum:
+                                  - UYU
+                                  - USD
+                                  - EUR
+                                  - BRL
+                                  - ARS
+                                type: string
+                            required:
+                              - currency
+                              - amount
+                            type: object
+                          type: array
+                        status:
+                          enum:
+                            - ok
+                            - partial
+                            - overdue
+                            - over_limit
+                          type: string
+                        unassignedCredit:
+                          type: number
+                        usedLimit:
+                          type: number
+                        utilizationPercent:
+                          type: number
+                      required:
+                        - card
+                        - usedLimit
+                        - availableLimit
+                        - utilizationPercent
+                        - currentCycleStart
+                        - currentCycleEnd
+                        - lastClosingDate
+                        - dueDate
+                        - currentCycle
+                        - outstanding
+                        - statementDue
+                        - status
+                      type: object
+                    type: array
+                  error:
+                    type: "null"
+                required:
+                  - data
+                  - error
+                type: object
+          description: Success
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Error 401
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Error 500
+      security:
+        - sessionBearer: []
+      summary: Aggregate all cards and their oldest unpaid statements without ledgers
+      tags:
+        - cards
+      x-stability: stable
   /api/cards/{id}:
     delete:
       operationId: cards.delete
@@ -2773,6 +3233,467 @@ paths:
       tags:
         - cards
       x-stability: stable
+  /api/cards/{id}/activity:
+    get:
+      operationId: cards.activity
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+            type: string
+        - in: query
+          name: offset
+          required: true
+          schema:
+            default: 0
+            maximum: 10000000
+            minimum: 0
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $schema: https://json-schema.org/draft/2020-12/schema
+                    additionalProperties: false
+                    properties:
+                      forecast:
+                        items:
+                          additionalProperties: false
+                          properties:
+                            amount:
+                              type: number
+                            currency:
+                              enum:
+                                - UYU
+                                - USD
+                                - EUR
+                                - BRL
+                                - ARS
+                              type: string
+                            month:
+                              type: string
+                          required:
+                            - month
+                            - currency
+                            - amount
+                          type: object
+                        type: array
+                      movements:
+                        items:
+                          additionalProperties: false
+                          properties:
+                            accountAmount:
+                              exclusiveMinimum: 0
+                              type: number
+                            accountId:
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                              type: string
+                            accountImpactAtCreation:
+                              default: false
+                              type: boolean
+                            amount:
+                              exclusiveMinimum: 0
+                              type: number
+                            amountInLimitCurrency:
+                              exclusiveMinimum: 0
+                              type: number
+                            categoryId:
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                              type: string
+                            counterpartyName:
+                              type: string
+                            creditCardId:
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                              type: string
+                            currency:
+                              enum:
+                                - UYU
+                                - USD
+                                - EUR
+                                - BRL
+                                - ARS
+                              type: string
+                            cycleRule:
+                              additionalProperties: false
+                              properties:
+                                billingTimeZone:
+                                  enum:
+                                    - UTC
+                                    - America/Montevideo
+                                  type: string
+                                closingDay:
+                                  maximum: 31
+                                  minimum: 1
+                                  type: integer
+                                dueDay:
+                                  maximum: 31
+                                  minimum: 1
+                                  type: integer
+                              required:
+                                - closingDay
+                                - dueDay
+                              type: object
+                            exchangeRateToLimitCurrency:
+                              exclusiveMinimum: 0
+                              type: number
+                            id:
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                              type: string
+                            installment:
+                              additionalProperties: false
+                              properties:
+                                accountTotal:
+                                  exclusiveMinimum: 0
+                                  type: number
+                                billingTimeZone:
+                                  enum:
+                                    - UTC
+                                    - America/Montevideo
+                                  type: string
+                                close:
+                                  anyOf:
+                                    - format: date-time
+                                      pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                      type: string
+                                    - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
+                                      type: string
+                                closingDay:
+                                  maximum: 31
+                                  minimum: 1
+                                  type: integer
+                                count:
+                                  maximum: 60
+                                  minimum: 2
+                                  type: integer
+                                deferred:
+                                  type: boolean
+                                due:
+                                  anyOf:
+                                    - format: date-time
+                                      pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                      type: string
+                                    - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
+                                      type: string
+                                dueDay:
+                                  maximum: 31
+                                  minimum: 1
+                                  type: integer
+                                limitTotal:
+                                  exclusiveMinimum: 0
+                                  type: number
+                                linked:
+                                  type: boolean
+                                number:
+                                  exclusiveMinimum: 0
+                                  maximum: 9007199254740991
+                                  type: integer
+                                root:
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                  type: string
+                                total:
+                                  exclusiveMinimum: 0
+                                  type: number
+                              required:
+                                - root
+                                - number
+                                - count
+                                - total
+                                - limitTotal
+                                - linked
+                                - close
+                                - due
+                                - deferred
+                              type: object
+                            kind:
+                              default: purchase
+                              enum:
+                                - purchase
+                                - refund
+                              type: string
+                            note:
+                              type: string
+                            occurredAt:
+                              anyOf:
+                                - format: date-time
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                  type: string
+                                - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
+                                  type: string
+                            originalRecordId:
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                              type: string
+                            statementId:
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                              type: string
+                            walletRecordId:
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                              type: string
+                          required:
+                            - kind
+                            - amount
+                            - currency
+                            - amountInLimitCurrency
+                            - exchangeRateToLimitCurrency
+                            - categoryId
+                            - accountImpactAtCreation
+                            - occurredAt
+                            - id
+                            - creditCardId
+                          type: object
+                        type: array
+                      next:
+                        anyOf:
+                          - maximum: 9007199254740991
+                            minimum: 0
+                            type: integer
+                          - type: "null"
+                      payments:
+                        items:
+                          additionalProperties: false
+                          properties:
+                            accountAmount:
+                              exclusiveMinimum: 0
+                              type: number
+                            accountId:
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                              type: string
+                            amount:
+                              exclusiveMinimum: 0
+                              type: number
+                            amountInLimitCurrency:
+                              exclusiveMinimum: 0
+                              type: number
+                            creditCardId:
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                              type: string
+                            currency:
+                              enum:
+                                - UYU
+                                - USD
+                                - EUR
+                                - BRL
+                                - ARS
+                              type: string
+                            id:
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                              type: string
+                            idempotencyKey:
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                              type: string
+                            note:
+                              type: string
+                            occurredAt:
+                              anyOf:
+                                - format: date-time
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                  type: string
+                                - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
+                                  type: string
+                            statementId:
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                              type: string
+                          required:
+                            - amount
+                            - currency
+                            - amountInLimitCurrency
+                            - occurredAt
+                            - id
+                            - creditCardId
+                          type: object
+                        type: array
+                      statements:
+                        items:
+                          additionalProperties: false
+                          properties:
+                            currencyBreakdown:
+                              items:
+                                additionalProperties: false
+                                properties:
+                                  amount:
+                                    type: number
+                                  currency:
+                                    enum:
+                                      - UYU
+                                      - USD
+                                      - EUR
+                                      - BRL
+                                      - ARS
+                                    type: string
+                                required:
+                                  - currency
+                                  - amount
+                                type: object
+                              type: array
+                            dueAmountInLimitCurrency:
+                              type: number
+                            installments:
+                              items:
+                                additionalProperties: false
+                                properties:
+                                  amount:
+                                    type: number
+                                  count:
+                                    type: number
+                                  currency:
+                                    enum:
+                                      - UYU
+                                      - USD
+                                      - EUR
+                                      - BRL
+                                      - ARS
+                                    type: string
+                                  id:
+                                    format: uuid
+                                    pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                    type: string
+                                  name:
+                                    type: string
+                                  number:
+                                    type: number
+                                required:
+                                  - id
+                                  - name
+                                  - number
+                                  - count
+                                  - currency
+                                  - amount
+                                type: object
+                              type: array
+                            paidAmountInLimitCurrency:
+                              type: number
+                            statement:
+                              additionalProperties: false
+                              properties:
+                                closedAt:
+                                  anyOf:
+                                    - format: date-time
+                                      pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                      type: string
+                                    - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
+                                      type: string
+                                creditCardId:
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                  type: string
+                                cycleEnd:
+                                  anyOf:
+                                    - format: date-time
+                                      pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                      type: string
+                                    - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
+                                      type: string
+                                cycleStart:
+                                  anyOf:
+                                    - format: date-time
+                                      pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                      type: string
+                                    - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
+                                      type: string
+                                dueAt:
+                                  anyOf:
+                                    - format: date-time
+                                      pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                      type: string
+                                    - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
+                                      type: string
+                                id:
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                  type: string
+                                paidAt:
+                                  anyOf:
+                                    - format: date-time
+                                      pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                      type: string
+                                    - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
+                                      type: string
+                                status:
+                                  enum:
+                                    - pending
+                                    - partial
+                                    - paid
+                                    - overdue
+                                  type: string
+                              required:
+                                - id
+                                - creditCardId
+                                - cycleStart
+                                - cycleEnd
+                                - dueAt
+                                - status
+                                - closedAt
+                              type: object
+                            totalAmountInLimitCurrency:
+                              type: number
+                            upcomingPayments:
+                              type: number
+                          required:
+                            - statement
+                            - totalAmountInLimitCurrency
+                            - paidAmountInLimitCurrency
+                            - dueAmountInLimitCurrency
+                            - currencyBreakdown
+                            - upcomingPayments
+                            - installments
+                          type: object
+                        type: array
+                    required:
+                      - movements
+                      - payments
+                      - next
+                      - statements
+                      - forecast
+                    type: object
+                  error:
+                    type: "null"
+                required:
+                  - data
+                  - error
+                type: object
+          description: Success
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Error 400
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Error 401
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Error 500
+      security:
+        - sessionBearer: []
+      summary: Page through purchases and payments with independent full statement balances
+      tags:
+        - cards
+      x-stability: stable
   /api/cards/{id}/category-usage:
     get:
       operationId: cards.categoryUsage
@@ -2994,6 +3915,26 @@ paths:
                                 - BRL
                                 - ARS
                               type: string
+                            cycleRule:
+                              additionalProperties: false
+                              properties:
+                                billingTimeZone:
+                                  enum:
+                                    - UTC
+                                    - America/Montevideo
+                                  type: string
+                                closingDay:
+                                  maximum: 31
+                                  minimum: 1
+                                  type: integer
+                                dueDay:
+                                  maximum: 31
+                                  minimum: 1
+                                  type: integer
+                              required:
+                                - closingDay
+                                - dueDay
+                              type: object
                             exchangeRateToLimitCurrency:
                               exclusiveMinimum: 0
                               type: number
@@ -3760,6 +4701,26 @@ paths:
                             - BRL
                             - ARS
                           type: string
+                        cycleRule:
+                          additionalProperties: false
+                          properties:
+                            billingTimeZone:
+                              enum:
+                                - UTC
+                                - America/Montevideo
+                              type: string
+                            closingDay:
+                              maximum: 31
+                              minimum: 1
+                              type: integer
+                            dueDay:
+                              maximum: 31
+                              minimum: 1
+                              type: integer
+                          required:
+                            - closingDay
+                            - dueDay
+                          type: object
                         exchangeRateToLimitCurrency:
                           exclusiveMinimum: 0
                           type: number
@@ -4028,6 +4989,26 @@ paths:
                           - BRL
                           - ARS
                         type: string
+                      cycleRule:
+                        additionalProperties: false
+                        properties:
+                          billingTimeZone:
+                            enum:
+                              - UTC
+                              - America/Montevideo
+                            type: string
+                          closingDay:
+                            maximum: 31
+                            minimum: 1
+                            type: integer
+                          dueDay:
+                            maximum: 31
+                            minimum: 1
+                            type: integer
+                        required:
+                          - closingDay
+                          - dueDay
+                        type: object
                       exchangeRateToLimitCurrency:
                         exclusiveMinimum: 0
                         type: number
@@ -4384,6 +5365,26 @@ paths:
                           - BRL
                           - ARS
                         type: string
+                      cycleRule:
+                        additionalProperties: false
+                        properties:
+                          billingTimeZone:
+                            enum:
+                              - UTC
+                              - America/Montevideo
+                            type: string
+                          closingDay:
+                            maximum: 31
+                            minimum: 1
+                            type: integer
+                          dueDay:
+                            maximum: 31
+                            minimum: 1
+                            type: integer
+                        required:
+                          - closingDay
+                          - dueDay
+                        type: object
                       exchangeRateToLimitCurrency:
                         exclusiveMinimum: 0
                         type: number
@@ -4576,6 +5577,10 @@ paths:
                   type: integer
                 deferred:
                   type: boolean
+                expectedClose:
+                  format: date-time
+                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                  type: string
                 total:
                   exclusiveMinimum: 0
                   type: number
@@ -4769,6 +5774,26 @@ paths:
                           - BRL
                           - ARS
                         type: string
+                      cycleRule:
+                        additionalProperties: false
+                        properties:
+                          billingTimeZone:
+                            enum:
+                              - UTC
+                              - America/Montevideo
+                            type: string
+                          closingDay:
+                            maximum: 31
+                            minimum: 1
+                            type: integer
+                          dueDay:
+                            maximum: 31
+                            minimum: 1
+                            type: integer
+                        required:
+                          - closingDay
+                          - dueDay
+                        type: object
                       exchangeRateToLimitCurrency:
                         exclusiveMinimum: 0
                         type: number
@@ -4923,6 +5948,273 @@ paths:
       summary: Create a refund linked to an original movement
       tags:
         - cardRecords
+      x-stability: stable
+  /api/cards/{id}/schedule:
+    get:
+      operationId: cards.schedule
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+            type: string
+        - in: query
+          name: walletId
+          schema:
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+            type: string
+        - in: query
+          name: movementId
+          schema:
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $schema: https://json-schema.org/draft/2020-12/schema
+                    additionalProperties: false
+                    properties:
+                      lockedReason:
+                        anyOf:
+                          - enum:
+                              - payment
+                              - refund
+                              - archived
+                            type: string
+                          - type: "null"
+                      parts:
+                        items:
+                          additionalProperties: false
+                          properties:
+                            movement:
+                              additionalProperties: false
+                              properties:
+                                accountAmount:
+                                  exclusiveMinimum: 0
+                                  type: number
+                                accountId:
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                  type: string
+                                accountImpactAtCreation:
+                                  default: false
+                                  type: boolean
+                                amount:
+                                  exclusiveMinimum: 0
+                                  type: number
+                                amountInLimitCurrency:
+                                  exclusiveMinimum: 0
+                                  type: number
+                                categoryId:
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                  type: string
+                                counterpartyName:
+                                  type: string
+                                creditCardId:
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                  type: string
+                                currency:
+                                  enum:
+                                    - UYU
+                                    - USD
+                                    - EUR
+                                    - BRL
+                                    - ARS
+                                  type: string
+                                cycleRule:
+                                  additionalProperties: false
+                                  properties:
+                                    billingTimeZone:
+                                      enum:
+                                        - UTC
+                                        - America/Montevideo
+                                      type: string
+                                    closingDay:
+                                      maximum: 31
+                                      minimum: 1
+                                      type: integer
+                                    dueDay:
+                                      maximum: 31
+                                      minimum: 1
+                                      type: integer
+                                  required:
+                                    - closingDay
+                                    - dueDay
+                                  type: object
+                                exchangeRateToLimitCurrency:
+                                  exclusiveMinimum: 0
+                                  type: number
+                                id:
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                  type: string
+                                installment:
+                                  additionalProperties: false
+                                  properties:
+                                    accountTotal:
+                                      exclusiveMinimum: 0
+                                      type: number
+                                    billingTimeZone:
+                                      enum:
+                                        - UTC
+                                        - America/Montevideo
+                                      type: string
+                                    close:
+                                      anyOf:
+                                        - format: date-time
+                                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                          type: string
+                                        - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
+                                          type: string
+                                    closingDay:
+                                      maximum: 31
+                                      minimum: 1
+                                      type: integer
+                                    count:
+                                      maximum: 60
+                                      minimum: 2
+                                      type: integer
+                                    deferred:
+                                      type: boolean
+                                    due:
+                                      anyOf:
+                                        - format: date-time
+                                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                          type: string
+                                        - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
+                                          type: string
+                                    dueDay:
+                                      maximum: 31
+                                      minimum: 1
+                                      type: integer
+                                    limitTotal:
+                                      exclusiveMinimum: 0
+                                      type: number
+                                    linked:
+                                      type: boolean
+                                    number:
+                                      exclusiveMinimum: 0
+                                      maximum: 9007199254740991
+                                      type: integer
+                                    root:
+                                      format: uuid
+                                      pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                      type: string
+                                    total:
+                                      exclusiveMinimum: 0
+                                      type: number
+                                  required:
+                                    - root
+                                    - number
+                                    - count
+                                    - total
+                                    - limitTotal
+                                    - linked
+                                    - close
+                                    - due
+                                    - deferred
+                                  type: object
+                                kind:
+                                  default: purchase
+                                  enum:
+                                    - purchase
+                                    - refund
+                                  type: string
+                                note:
+                                  type: string
+                                occurredAt:
+                                  anyOf:
+                                    - format: date-time
+                                      pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                      type: string
+                                    - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
+                                      type: string
+                                originalRecordId:
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                  type: string
+                                statementId:
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                  type: string
+                                walletRecordId:
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                  type: string
+                              required:
+                                - kind
+                                - amount
+                                - currency
+                                - amountInLimitCurrency
+                                - exchangeRateToLimitCurrency
+                                - categoryId
+                                - accountImpactAtCreation
+                                - occurredAt
+                                - id
+                                - creditCardId
+                              type: object
+                            paid:
+                              type: number
+                            remaining:
+                              type: number
+                          required:
+                            - movement
+                            - paid
+                            - remaining
+                          type: object
+                        maxItems: 60
+                        minItems: 1
+                        type: array
+                    required:
+                      - parts
+                      - lockedReason
+                    type: object
+                  error:
+                    type: "null"
+                required:
+                  - data
+                  - error
+                type: object
+          description: Success
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Error 400
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Error 401
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Error 404
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Error 500
+      security:
+        - sessionBearer: []
+      summary: Read one purchase and its installment balances after statement-wide allocations
+      tags:
+        - cards
       x-stability: stable
   /api/cards/{id}/statements:
     get:
@@ -5352,6 +6644,10 @@ paths:
                             - amount
                           type: object
                         type: array
+                      overLimit:
+                        type: boolean
+                      statementCredit:
+                        type: number
                       statementDue:
                         items:
                           additionalProperties: false
@@ -5378,6 +6674,8 @@ paths:
                           - overdue
                           - over_limit
                         type: string
+                      unassignedCredit:
+                        type: number
                       usedLimit:
                         type: number
                       utilizationPercent:
@@ -7412,6 +8710,36 @@ paths:
                           amountInLimitCurrency:
                             exclusiveMinimum: 0
                             type: number
+                          billedInstallments:
+                            items:
+                              additionalProperties: false
+                              properties:
+                                amount:
+                                  exclusiveMinimum: 0
+                                  type: number
+                                close:
+                                  anyOf:
+                                    - format: date-time
+                                      pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                      type: string
+                                    - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
+                                      type: string
+                                number:
+                                  exclusiveMinimum: 0
+                                  maximum: 9007199254740991
+                                  type: integer
+                              required:
+                                - number
+                                - amount
+                                - close
+                              type: object
+                            maxItems: 60
+                            type: array
+                          cardLock:
+                            enum:
+                              - payment
+                              - refund
+                            type: string
                           categoryId:
                             format: uuid
                             pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
@@ -10604,6 +11932,20 @@ paths:
               - descendants
             type: string
         - in: query
+          name: installmentsOnly
+          required: false
+          schema:
+            const: "true"
+            type: string
+        - in: query
+          name: spendingBasis
+          required: false
+          schema:
+            enum:
+              - statement
+              - purchase
+            type: string
+        - in: query
           name: timeZone
           required: false
           schema:
@@ -10676,6 +12018,36 @@ paths:
                             amountInLimitCurrency:
                               exclusiveMinimum: 0
                               type: number
+                            billedInstallments:
+                              items:
+                                additionalProperties: false
+                                properties:
+                                  amount:
+                                    exclusiveMinimum: 0
+                                    type: number
+                                  close:
+                                    anyOf:
+                                      - format: date-time
+                                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                        type: string
+                                      - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
+                                        type: string
+                                  number:
+                                    exclusiveMinimum: 0
+                                    maximum: 9007199254740991
+                                    type: integer
+                                required:
+                                  - number
+                                  - amount
+                                  - close
+                                type: object
+                              maxItems: 60
+                              type: array
+                            cardLock:
+                              enum:
+                                - payment
+                                - refund
+                              type: string
                             categoryId:
                               format: uuid
                               pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
@@ -10995,6 +12367,26 @@ paths:
                     pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                     type: string
                   type: array
+                installments:
+                  additionalProperties: false
+                  properties:
+                    count:
+                      maximum: 60
+                      minimum: 2
+                      type: integer
+                    deferred:
+                      type: boolean
+                    expectedClose:
+                      anyOf:
+                        - format: date-time
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          type: string
+                        - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
+                          type: string
+                  required:
+                    - count
+                    - deferred
+                  type: object
                 isFixed:
                   type: boolean
                 note:
@@ -11070,6 +12462,36 @@ paths:
                       amountInLimitCurrency:
                         exclusiveMinimum: 0
                         type: number
+                      billedInstallments:
+                        items:
+                          additionalProperties: false
+                          properties:
+                            amount:
+                              exclusiveMinimum: 0
+                              type: number
+                            close:
+                              anyOf:
+                                - format: date-time
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                  type: string
+                                - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
+                                  type: string
+                            number:
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                              type: integer
+                          required:
+                            - number
+                            - amount
+                            - close
+                          type: object
+                        maxItems: 60
+                        type: array
+                      cardLock:
+                        enum:
+                          - payment
+                          - refund
+                        type: string
                       categoryId:
                         format: uuid
                         pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
@@ -11396,6 +12818,26 @@ paths:
                           pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                           type: string
                         type: array
+                      installments:
+                        additionalProperties: false
+                        properties:
+                          count:
+                            maximum: 60
+                            minimum: 2
+                            type: integer
+                          deferred:
+                            type: boolean
+                          expectedClose:
+                            anyOf:
+                              - format: date-time
+                                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                type: string
+                              - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
+                                type: string
+                        required:
+                          - count
+                          - deferred
+                        type: object
                       isFixed:
                         type: boolean
                       note:
@@ -11478,6 +12920,36 @@ paths:
                         amountInLimitCurrency:
                           exclusiveMinimum: 0
                           type: number
+                        billedInstallments:
+                          items:
+                            additionalProperties: false
+                            properties:
+                              amount:
+                                exclusiveMinimum: 0
+                                type: number
+                              close:
+                                anyOf:
+                                  - format: date-time
+                                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                    type: string
+                                  - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
+                                    type: string
+                              number:
+                                exclusiveMinimum: 0
+                                maximum: 9007199254740991
+                                type: integer
+                            required:
+                              - number
+                              - amount
+                              - close
+                            type: object
+                          maxItems: 60
+                          type: array
+                        cardLock:
+                          enum:
+                            - payment
+                            - refund
+                          type: string
                         categoryId:
                           format: uuid
                           pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
@@ -11887,6 +13359,26 @@ paths:
                     pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                     type: string
                   type: array
+                installments:
+                  additionalProperties: false
+                  properties:
+                    count:
+                      maximum: 60
+                      minimum: 2
+                      type: integer
+                    deferred:
+                      type: boolean
+                    expectedClose:
+                      anyOf:
+                        - format: date-time
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          type: string
+                        - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
+                          type: string
+                  required:
+                    - count
+                    - deferred
+                  type: object
                 isFixed:
                   type: boolean
                 merchantAutoApply:
@@ -11973,6 +13465,36 @@ paths:
                       amountInLimitCurrency:
                         exclusiveMinimum: 0
                         type: number
+                      billedInstallments:
+                        items:
+                          additionalProperties: false
+                          properties:
+                            amount:
+                              exclusiveMinimum: 0
+                              type: number
+                            close:
+                              anyOf:
+                                - format: date-time
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                  type: string
+                                - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
+                                  type: string
+                            number:
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                              type: integer
+                          required:
+                            - number
+                            - amount
+                            - close
+                          type: object
+                        maxItems: 60
+                        type: array
+                      cardLock:
+                        enum:
+                          - payment
+                          - refund
+                        type: string
                       categoryId:
                         format: uuid
                         pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
@@ -13882,6 +15404,26 @@ paths:
                                 - BRL
                                 - ARS
                               type: string
+                            cycleRule:
+                              additionalProperties: false
+                              properties:
+                                billingTimeZone:
+                                  enum:
+                                    - UTC
+                                    - America/Montevideo
+                                  type: string
+                                closingDay:
+                                  maximum: 31
+                                  minimum: 1
+                                  type: integer
+                                dueDay:
+                                  maximum: 31
+                                  minimum: 1
+                                  type: integer
+                              required:
+                                - closingDay
+                                - dueDay
+                              type: object
                             exchangeRateToLimitCurrency:
                               exclusiveMinimum: 0
                               type: number
@@ -14697,6 +16239,36 @@ paths:
                             amountInLimitCurrency:
                               exclusiveMinimum: 0
                               type: number
+                            billedInstallments:
+                              items:
+                                additionalProperties: false
+                                properties:
+                                  amount:
+                                    exclusiveMinimum: 0
+                                    type: number
+                                  close:
+                                    anyOf:
+                                      - format: date-time
+                                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                        type: string
+                                      - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
+                                        type: string
+                                  number:
+                                    exclusiveMinimum: 0
+                                    maximum: 9007199254740991
+                                    type: integer
+                                required:
+                                  - number
+                                  - amount
+                                  - close
+                                type: object
+                              maxItems: 60
+                              type: array
+                            cardLock:
+                              enum:
+                                - payment
+                                - refund
+                              type: string
                             categoryId:
                               format: uuid
                               pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
@@ -15551,6 +17123,26 @@ paths:
                                 - BRL
                                 - ARS
                               type: string
+                            cycleRule:
+                              additionalProperties: false
+                              properties:
+                                billingTimeZone:
+                                  enum:
+                                    - UTC
+                                    - America/Montevideo
+                                  type: string
+                                closingDay:
+                                  maximum: 31
+                                  minimum: 1
+                                  type: integer
+                                dueDay:
+                                  maximum: 31
+                                  minimum: 1
+                                  type: integer
+                              required:
+                                - closingDay
+                                - dueDay
+                              type: object
                             deletedAt:
                               anyOf:
                                 - anyOf:
@@ -16814,6 +18406,36 @@ paths:
                             amountInLimitCurrency:
                               exclusiveMinimum: 0
                               type: number
+                            billedInstallments:
+                              items:
+                                additionalProperties: false
+                                properties:
+                                  amount:
+                                    exclusiveMinimum: 0
+                                    type: number
+                                  close:
+                                    anyOf:
+                                      - format: date-time
+                                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                        type: string
+                                      - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
+                                        type: string
+                                  number:
+                                    exclusiveMinimum: 0
+                                    maximum: 9007199254740991
+                                    type: integer
+                                required:
+                                  - number
+                                  - amount
+                                  - close
+                                type: object
+                              maxItems: 60
+                              type: array
+                            cardLock:
+                              enum:
+                                - payment
+                                - refund
+                              type: string
                             categoryId:
                               format: uuid
                               pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
@@ -17626,6 +19248,26 @@ paths:
                                     - BRL
                                     - ARS
                                   type: string
+                                cycleRule:
+                                  additionalProperties: false
+                                  properties:
+                                    billingTimeZone:
+                                      enum:
+                                        - UTC
+                                        - America/Montevideo
+                                      type: string
+                                    closingDay:
+                                      maximum: 31
+                                      minimum: 1
+                                      type: integer
+                                    dueDay:
+                                      maximum: 31
+                                      minimum: 1
+                                      type: integer
+                                  required:
+                                    - closingDay
+                                    - dueDay
+                                  type: object
                                 exchangeRateToLimitCurrency:
                                   exclusiveMinimum: 0
                                   type: number
@@ -18441,6 +20083,36 @@ paths:
                                 amountInLimitCurrency:
                                   exclusiveMinimum: 0
                                   type: number
+                                billedInstallments:
+                                  items:
+                                    additionalProperties: false
+                                    properties:
+                                      amount:
+                                        exclusiveMinimum: 0
+                                        type: number
+                                      close:
+                                        anyOf:
+                                          - format: date-time
+                                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                            type: string
+                                          - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
+                                            type: string
+                                      number:
+                                        exclusiveMinimum: 0
+                                        maximum: 9007199254740991
+                                        type: integer
+                                    required:
+                                      - number
+                                      - amount
+                                      - close
+                                    type: object
+                                  maxItems: 60
+                                  type: array
+                                cardLock:
+                                  enum:
+                                    - payment
+                                    - refund
+                                  type: string
                                 categoryId:
                                   format: uuid
                                   pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
@@ -19204,6 +20876,36 @@ paths:
                                 amountInLimitCurrency:
                                   exclusiveMinimum: 0
                                   type: number
+                                billedInstallments:
+                                  items:
+                                    additionalProperties: false
+                                    properties:
+                                      amount:
+                                        exclusiveMinimum: 0
+                                        type: number
+                                      close:
+                                        anyOf:
+                                          - format: date-time
+                                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                            type: string
+                                          - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
+                                            type: string
+                                      number:
+                                        exclusiveMinimum: 0
+                                        maximum: 9007199254740991
+                                        type: integer
+                                    required:
+                                      - number
+                                      - amount
+                                      - close
+                                    type: object
+                                  maxItems: 60
+                                  type: array
+                                cardLock:
+                                  enum:
+                                    - payment
+                                    - refund
+                                  type: string
                                 categoryId:
                                   format: uuid
                                   pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
@@ -22114,6 +23816,26 @@ paths:
                           - BRL
                           - ARS
                         type: string
+                      cycleRule:
+                        additionalProperties: false
+                        properties:
+                          billingTimeZone:
+                            enum:
+                              - UTC
+                              - America/Montevideo
+                            type: string
+                          closingDay:
+                            maximum: 31
+                            minimum: 1
+                            type: integer
+                          dueDay:
+                            maximum: 31
+                            minimum: 1
+                            type: integer
+                        required:
+                          - closingDay
+                          - dueDay
+                        type: object
                       deletedAt:
                         anyOf:
                           - anyOf:
@@ -23377,6 +25099,36 @@ paths:
                       amountInLimitCurrency:
                         exclusiveMinimum: 0
                         type: number
+                      billedInstallments:
+                        items:
+                          additionalProperties: false
+                          properties:
+                            amount:
+                              exclusiveMinimum: 0
+                              type: number
+                            close:
+                              anyOf:
+                                - format: date-time
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                  type: string
+                                - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
+                                  type: string
+                            number:
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                              type: integer
+                          required:
+                            - number
+                            - amount
+                            - close
+                          type: object
+                        maxItems: 60
+                        type: array
+                      cardLock:
+                        enum:
+                          - payment
+                          - refund
+                        type: string
                       categoryId:
                         format: uuid
                         pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
@@ -24135,6 +25887,26 @@ paths:
                                 - BRL
                                 - ARS
                               type: string
+                            cycleRule:
+                              additionalProperties: false
+                              properties:
+                                billingTimeZone:
+                                  enum:
+                                    - UTC
+                                    - America/Montevideo
+                                  type: string
+                                closingDay:
+                                  maximum: 31
+                                  minimum: 1
+                                  type: integer
+                                dueDay:
+                                  maximum: 31
+                                  minimum: 1
+                                  type: integer
+                              required:
+                                - closingDay
+                                - dueDay
+                              type: object
                             exchangeRateToLimitCurrency:
                               exclusiveMinimum: 0
                               type: number
@@ -24950,6 +26722,36 @@ paths:
                             amountInLimitCurrency:
                               exclusiveMinimum: 0
                               type: number
+                            billedInstallments:
+                              items:
+                                additionalProperties: false
+                                properties:
+                                  amount:
+                                    exclusiveMinimum: 0
+                                    type: number
+                                  close:
+                                    anyOf:
+                                      - format: date-time
+                                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                        type: string
+                                      - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
+                                        type: string
+                                  number:
+                                    exclusiveMinimum: 0
+                                    maximum: 9007199254740991
+                                    type: integer
+                                required:
+                                  - number
+                                  - amount
+                                  - close
+                                type: object
+                              maxItems: 60
+                              type: array
+                            cardLock:
+                              enum:
+                                - payment
+                                - refund
+                              type: string
                             categoryId:
                               format: uuid
                               pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$

@@ -1,5 +1,6 @@
 import { schedulePurchase } from "../../db/cards/installments.js";
-import { getCreditCardSummary } from "../../db/cards/summary.js";
+import { getCardActivity, getCardSchedule } from "../../db/cards/activity.js";
+import { getCreditCardSummaries, getCreditCardSummary } from "../../db/cards/summary.js";
 import { getCardMailSettings, replaceCardMailSettings } from "../../db/cards/mail-settings.js";
 import {
   getCardCategoryUsage,
@@ -29,6 +30,10 @@ export const cardsHandlers = {
   "cards.categoryUsage": (ctx, { params }) => getCardCategoryUsage(ctx.db, params.id, ctx.now),
   "cardRecords.installments": (ctx, { params, body }) =>
     schedulePurchase(ctx.db, params.id, params.recordId, body),
+  "cards.schedule": async (ctx, { params, query }) =>
+    found(await getCardSchedule(ctx.db, params.id, query, ctx.now), "Purchase"),
+  "cards.activity": (ctx, { params, query }) =>
+    getCardActivity(ctx.db, params.id, query.offset, ctx.now),
   "cards.ledger": (ctx, { params }) => getCardLedger(ctx.db, params.id),
   "cards.refreshStatements": async (ctx) => {
     await ensureCreditCardStatements(ctx.db);
@@ -45,6 +50,7 @@ export const cardsHandlers = {
     deleted(await archiveCreditCard(ctx.db, params.id), "Credit card");
     return { archived: true };
   },
+  "cards.summaries": (ctx) => getCreditCardSummaries(ctx.db, ctx.now),
   "cards.summary": async (ctx, { params }) =>
     found(await getCreditCardSummary(ctx.db, params.id, ctx.now), "Credit card"),
   "cardRecords.list": (ctx, { params }) => listCreditCardRecords(ctx.db, params.id),
@@ -69,6 +75,8 @@ export const cardsHandlers = {
   | "cards.categoryUsage"
   | "cardRecords.installments"
   | "cards.ledger"
+  | "cards.schedule"
+  | "cards.activity"
   | "cards.list"
   | "cards.mailSettings"
   | "cards.replaceMailSettings"
@@ -76,6 +84,7 @@ export const cardsHandlers = {
   | "cards.patch"
   | "cards.delete"
   | "cards.summary"
+  | "cards.summaries"
   | "cardRecords.list"
   | "cardRecords.create"
   | "cardRecords.patch"

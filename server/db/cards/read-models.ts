@@ -6,6 +6,7 @@ import {
   cardLedgerSchema,
   type CardAgendaQuery,
 } from "../../../shared/card-read-contract.js";
+import { effectivePositions } from "./positions.js";
 import { namedBatch } from "../batch.js";
 import {
   mapCreditCardPayment,
@@ -27,37 +28,19 @@ const iso = (column: SQL) =>
 
 /** One read aggregates statement debt and FIFO original-currency balances at the requested instant. */
 export async function getCardStatementAgenda(db: Db, query: CardAgendaQuery, now: Date) {
-  const rows = await db.execute(sql`WITH movements AS (
-    SELECT * FROM credit_card_records WHERE deleted_at IS NULL AND occurred_at<=${now.toISOString()}::timestamptz
-  ), payments AS (
-    SELECT p.*,coalesce((SELECT sum(a.amount_in_limit_currency) FROM credit_card_payment_allocations a WHERE a.payment_id=p.id),p.amount_in_limit_currency) AS allocated
-    FROM credit_card_payments p WHERE p.deleted_at IS NULL AND p.occurred_at<=${now.toISOString()}::timestamptz
-  ), pools AS (SELECT credit_card_id,statement_id,sum(allocated) AS amount FROM payments GROUP BY credit_card_id,statement_id),
-  net AS (
-    SELECT p.*,greatest(0,p.amount_in_limit_currency-coalesce((SELECT sum(r.amount_in_limit_currency) FROM movements r WHERE r.kind='refund' AND r.original_record_id=p.id AND r.credit_card_id=p.credit_card_id),0)) AS net
-    FROM movements p WHERE p.kind='purchase'
-  ), ordered AS (
-    SELECT *,coalesce(sum(net) OVER(PARTITION BY credit_card_id,statement_id ORDER BY occurred_at,id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING),0) AS prior FROM net
-  ), remaining AS (
-    SELECT p.credit_card_id,p.statement_id,p.currency,greatest(0,p.net-least(p.net,greatest(0,coalesce(pool.amount,0)-p.prior)))/nullif(CASE WHEN p.installment IS NOT NULL THEN p.amount_in_limit_currency/nullif(p.amount,0) ELSE p.exchange_rate_to_limit_currency END,0) AS amount
-    FROM ordered p LEFT JOIN pools pool ON pool.credit_card_id=p.credit_card_id AND pool.statement_id IS NOT DISTINCT FROM p.statement_id
-  ), breakdown AS (
-    SELECT credit_card_id,statement_id,currency,sum(amount) AS amount FROM remaining GROUP BY credit_card_id,statement_id,currency HAVING sum(amount)>0.000001
+  const rows = await db.execute(sql`WITH ${effectivePositions(now)}, breakdown AS (
+    SELECT credit_card_id,statement_id,currency,sum(remaining) AS amount FROM card_positions GROUP BY credit_card_id,statement_id,currency HAVING sum(remaining)>0.000001
   ), statement_totals AS (
-    SELECT p.credit_card_id,p.statement_id,sum(p.amount_in_limit_currency) AS purchases,
-      sum(coalesce((SELECT sum(r.amount_in_limit_currency) FROM movements r WHERE r.kind='refund' AND r.original_record_id=p.id AND r.credit_card_id=p.credit_card_id),0)) AS refunds
-    FROM movements p WHERE p.kind='purchase' GROUP BY p.credit_card_id,p.statement_id
-  ), statement_payments AS (
-    SELECT credit_card_id,statement_id,sum(amount_in_limit_currency) AS paid FROM payments GROUP BY credit_card_id,statement_id
+    SELECT credit_card_id,statement_id,sum(net) AS total FROM card_positions GROUP BY credit_card_id,statement_id
   ), balances AS (
-    SELECT s.*,greatest(0,coalesce(t.purchases,0)-coalesce(t.refunds,0)) AS total,coalesce(p.paid,0) AS paid,
+    SELECT s.*,coalesce(t.total,0) AS total,coalesce(p.amount,0) AS paid,
       ((s.due_at AT TIME ZONE ${query.timeZone})::date-(${now.toISOString()}::timestamptz AT TIME ZONE ${query.timeZone})::date)::int AS days
     FROM credit_card_statements s LEFT JOIN statement_totals t ON t.credit_card_id=s.credit_card_id AND t.statement_id=s.id
-    LEFT JOIN statement_payments p ON p.credit_card_id=s.credit_card_id AND p.statement_id=s.id
+    LEFT JOIN payment_pools p ON p.credit_card_id=s.credit_card_id AND p.statement_id=s.id
     WHERE s.closed_at<=${now.toISOString()}::timestamptz
   ) SELECT coalesce(jsonb_agg(jsonb_build_object(
     'card',jsonb_strip_nulls(jsonb_build_object('id',c.id,'name',c.name,'issuer',c.issuer,'lastFour',c.last_four,'creditLimit',c.credit_limit,'limitCurrency',c.limit_currency,'billingTimeZone',c.billing_time_zone,'closingDay',c.closing_day,'dueDay',c.due_day,'color',c.color,'icon',c.icon,'isActive',c.is_active AND c.deleted_at IS NULL,'note',c.note)),
-    'statement',jsonb_strip_nulls(jsonb_build_object('id',b.id,'creditCardId',b.credit_card_id,'cycleStart',${iso(sql`b.cycle_start`)},'cycleEnd',${iso(sql`b.cycle_end`)},'dueAt',${iso(sql`b.due_at`)},'status',b.status,'closedAt',${iso(sql`b.closed_at`)},'paidAt',${iso(sql`b.paid_at`)})),
+    'statement',jsonb_strip_nulls(jsonb_build_object('id',b.id,'creditCardId',b.credit_card_id,'cycleStart',${iso(sql`b.cycle_start`)},'cycleEnd',${iso(sql`b.cycle_end`)},'dueAt',${iso(sql`b.due_at`)},'status',CASE WHEN b.due_at<${now.toISOString()}::timestamptz THEN 'overdue' WHEN b.paid>0 THEN 'partial' ELSE 'pending' END,'closedAt',${iso(sql`b.closed_at`)})),
     'totalAmountInLimitCurrency',b.total,'paidAmountInLimitCurrency',b.paid,'dueAmountInLimitCurrency',greatest(0,b.total-b.paid),
     'currencyBreakdown',coalesce((SELECT jsonb_agg(jsonb_build_object('currency',currency,'amount',amount) ORDER BY currency) FROM breakdown d WHERE d.credit_card_id=b.credit_card_id AND d.statement_id=b.id),'[]'::jsonb),
     'daysUntilDue',b.days,'urgency',CASE WHEN b.days<0 THEN 'overdue' WHEN b.days=0 THEN 'today' WHEN b.days<=7 THEN 'soon' ELSE 'later' END,

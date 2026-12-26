@@ -20,6 +20,10 @@ export const analyticsSummarySchema = z.object({
   to: z.iso.date(),
   timeZone: z.string(),
   primaryCurrency: currencySchema,
+  installmentMonth: z.string().optional(),
+  scheduledInstallments: z
+    .array(z.object({ currency: currencySchema, amount: z.number() }))
+    .optional(),
   nextInstallments: z.array(z.object({ currency: currencySchema, amount: z.number() })).optional(),
   ...totals,
   unresolvedRecords: z.number().int().nonnegative(),

@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { createPostgresTestDatabase } from "../../scripts/sandbox/postgres-test.js";
 import { calculateAccountBalances } from "../../shared/balances.js";
 import { calculateVisibleDebtSummary } from "../../shared/debts.js";
+import { getAccountBalanceMetrics } from "./balances.js";
 import { createDb } from "./client.js";
 import {
   createDebt,
@@ -279,4 +280,31 @@ test("overlapping imports across independent connections do not duplicate record
   ]);
   expect((await getWalletDataset(createDb())).records).toHaveLength(2);
   expect(await importWalletRecords(createDb(), [input, later])).toHaveLength(0);
+});
+test("today and the projected balance use distinct time cutoffs", async () => {
+  const db = createDb();
+  await createRecord(db, {
+    type: "expense",
+    amount: 90,
+    currency: "UYU",
+    accountId,
+    categoryId,
+    tagIds: [],
+    goalIds: [],
+    goalAssociations: [],
+    paymentType: "debit",
+    paymentStatus: "pending",
+    occurredAt: "2035-01-01T12:00:00Z",
+  });
+  const today = await getAccountBalanceMetrics(db, undefined, new Date("2026-06-21T13:00:00Z"));
+  expect(today.find((item) => item.accountId === accountId)).toMatchObject({
+    freeBalance: 5000,
+    reserved: 0,
+    projectedBalance: 4910,
+  });
+  const later = await getAccountBalanceMetrics(db, undefined, new Date("2035-01-01T12:00:00Z"));
+  expect(later.find((item) => item.accountId === accountId)).toMatchObject({
+    freeBalance: 4910,
+    projectedBalance: 4910,
+  });
 });

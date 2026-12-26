@@ -1,89 +1,127 @@
-import { eq, sql } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 
-import { creditCardCycleDates } from "../../../shared/cards.js";
-import { dateKey } from "../../../shared/dates.js";
+import { creditCardCycleDates, presentCardSummary } from "../../../shared/cards.js";
 import { mapCreditCard } from "../mappers.js";
 import { creditCards } from "../schema.js";
+import { cardPositions } from "./positions.js";
 
-import type { CreditCardCurrencyAmount, CreditCardSummary } from "../../../shared/types.js";
+import type {
+  CreditCard,
+  CreditCardCurrencyAmount,
+  CreditCardSummary,
+} from "../../../shared/types.js";
 import type { Db } from "../input-types.js";
 
-export async function getCreditCardSummary(
+type Row = {
+  id: string;
+  used: string;
+  unassigned: string;
+  credit: string;
+  partial: boolean;
+  oldest: string | null;
+  zone: CreditCard["billingTimeZone"];
+  outstanding: CreditCardCurrencyAmount[];
+  due: CreditCardCurrencyAmount[];
+  current_cycle: CreditCardCurrencyAmount[];
+};
+
+// A bounded card catalog and one set of aggregates. No per-card request or ledger.
+export async function getCreditCardSummaries(
   db: Db,
-  id: string,
   asOf = new Date(),
-): Promise<CreditCardSummary | null> {
-  const [row] = await db.select().from(creditCards).where(eq(creditCards.id, id)).limit(1);
-  if (!row) return null;
-  const card = mapCreditCard(row),
-    dates = creditCardCycleDates(card, asOf);
-  const result = await db.execute(sql`WITH movements AS (
-   SELECT id,kind,original_record_id,statement_id,amount,currency,amount_in_limit_currency,CASE WHEN installment IS NOT NULL THEN amount_in_limit_currency/nullif(amount,0) ELSE exchange_rate_to_limit_currency END AS exchange_rate_to_limit_currency,occurred_at,coalesce((installment->>'close')::timestamptz,occurred_at) AS billed_at
-   FROM credit_card_records WHERE credit_card_id=${id}::uuid AND deleted_at IS NULL AND occurred_at<=${asOf.toISOString()}::timestamptz
-   UNION ALL
-   SELECT r.id,CASE WHEN r.type='income' THEN 'refund' ELSE 'purchase' END,NULL::uuid,NULL::uuid,r.amount,r.currency,
-     coalesce(r.amount_in_limit_currency,r.amount*coalesce(r.exchange_rate_to_limit_currency,1)),coalesce(r.exchange_rate_to_limit_currency,1),r.occurred_at,r.occurred_at
-   FROM records r WHERE r.credit_card_id=${id}::uuid AND r.deleted_at IS NULL AND r.payment_status<>'cancelled'
-     AND r.occurred_at<=${asOf.toISOString()}::timestamptz
-     AND (r.currency=${card.limitCurrency} OR r.amount_in_limit_currency>0 OR r.exchange_rate_to_limit_currency>0)
-     AND NOT EXISTS (SELECT 1 FROM credit_card_records linked WHERE linked.wallet_record_id=r.id AND linked.credit_card_id=${id}::uuid AND linked.deleted_at IS NULL)
+  id?: string,
+): Promise<CreditCardSummary[]> {
+  const cards = (
+    await db
+      .select()
+      .from(creditCards)
+      .where(id ? eq(creditCards.id, id) : undefined)
+      .orderBy(desc(creditCards.createdAt), creditCards.id)
+  ).map(mapCreditCard);
+  if (!cards.length) return [];
+  const calendar = cards.map((card) => {
+    const d = creditCardCycleDates(card, asOf);
+    return {
+      card: card.id,
+      start_at: d.currentCycleStart,
+      end_at: d.currentCycleEnd,
+      last_close: d.lastClosingDate,
+      currency: card.limitCurrency,
+    };
+  });
+  const instant = asOf.toISOString();
+  const result = await db.execute<Row>(sql`WITH calendar AS (
+    SELECT * FROM jsonb_to_recordset(${JSON.stringify(calendar)}::jsonb) c(card uuid,start_at timestamptz,end_at timestamptz,last_close timestamptz,currency text)
+ ), movements AS (
+    SELECT m.id,m.credit_card_id,m.kind,m.original_record_id,m.statement_id,m.amount,m.currency,m.amount_in_limit_currency,
+      m.exchange_rate_to_limit_currency,m.occurred_at,m.installment,coalesce((m.installment->>'close')::timestamptz,m.occurred_at) AS billed_at
+    FROM credit_card_records m JOIN calendar c ON c.card=m.credit_card_id
+    WHERE m.deleted_at IS NULL AND m.occurred_at<=${instant}::timestamptz
+    UNION ALL
+    SELECT r.id,r.credit_card_id,CASE WHEN r.type='income' THEN 'refund' ELSE 'purchase' END,NULL::uuid,NULL::uuid,r.amount,r.currency,
+      coalesce(r.amount_in_limit_currency,r.amount*coalesce(r.exchange_rate_to_limit_currency,1)),coalesce(r.exchange_rate_to_limit_currency,1),r.occurred_at,NULL::jsonb,r.occurred_at
+    FROM records r JOIN calendar c ON c.card=r.credit_card_id WHERE r.deleted_at IS NULL AND r.payment_status<>'cancelled'
+     AND r.occurred_at<=${instant}::timestamptz
+     AND (r.currency=c.currency OR r.amount_in_limit_currency>0 OR r.exchange_rate_to_limit_currency>0)
+     AND NOT EXISTS (SELECT 1 FROM credit_card_records linked WHERE linked.wallet_record_id=r.id AND linked.credit_card_id=c.card AND linked.deleted_at IS NULL)
  ), payments AS (
-   SELECT p.*,coalesce((SELECT sum(a.amount_in_limit_currency) FROM credit_card_payment_allocations a WHERE a.payment_id=p.id),p.amount_in_limit_currency) AS allocated
-   FROM credit_card_payments p WHERE p.credit_card_id=${id}::uuid AND p.deleted_at IS NULL AND p.occurred_at<=${asOf.toISOString()}::timestamptz
- ), pools AS (SELECT statement_id,sum(allocated) AS amount FROM payments GROUP BY statement_id),
- net AS (
-   SELECT p.*,greatest(0,p.amount_in_limit_currency-coalesce((SELECT sum(r.amount_in_limit_currency) FROM movements r WHERE r.kind='refund' AND r.original_record_id=p.id),0)) AS net
-   FROM movements p WHERE p.kind='purchase'
- ), ordered AS (
-   SELECT *,coalesce(sum(net) OVER (PARTITION BY statement_id ORDER BY occurred_at,id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING),0) AS prior FROM net
- ), remaining AS (
-   SELECT p.*,greatest(0,p.net-least(p.net,greatest(0,coalesce(pool.amount,0)-p.prior)))/p.exchange_rate_to_limit_currency AS remaining
-   FROM ordered p LEFT JOIN pools pool ON pool.statement_id IS NOT DISTINCT FROM p.statement_id
- ), outstanding_values AS (
-   SELECT currency,remaining AS amount FROM remaining UNION ALL
-   SELECT currency,-amount FROM movements WHERE kind='refund' AND original_record_id IS NULL
- ), outstanding AS (SELECT currency,sum(amount) AS amount FROM outstanding_values GROUP BY currency HAVING sum(amount)>0.000001),
- current_cycle AS (
-   SELECT currency,sum(CASE WHEN kind='refund' THEN -amount ELSE amount END) AS amount FROM movements
-   WHERE billed_at>=${dates.currentCycleStart.toISOString()}::timestamptz AND billed_at<=${dates.currentCycleEnd.toISOString()}::timestamptz
-   GROUP BY currency HAVING sum(CASE WHEN kind='refund' THEN -amount ELSE amount END)>0.000001
- ), statement_due AS (
-   SELECT currency,sum(remaining) AS amount FROM remaining WHERE billed_at<=${dates.lastClosingDate.toISOString()}::timestamptz
-   GROUP BY currency HAVING sum(remaining)>0.000001
- ) SELECT
-   greatest(0,coalesce((SELECT sum(CASE WHEN kind='refund' THEN -amount_in_limit_currency ELSE amount_in_limit_currency END) FROM movements),0)-coalesce((SELECT sum(amount_in_limit_currency) FROM payments),0)) AS used,
-   EXISTS(SELECT 1 FROM payments) AS has_payments,
-   coalesce((SELECT jsonb_agg(jsonb_build_object('currency',currency,'amount',amount) ORDER BY currency) FROM outstanding),'[]'::jsonb) AS outstanding,
-   coalesce((SELECT jsonb_agg(jsonb_build_object('currency',currency,'amount',amount) ORDER BY currency) FROM current_cycle),'[]'::jsonb) AS current_cycle,
-   coalesce((SELECT jsonb_agg(jsonb_build_object('currency',currency,'amount',amount) ORDER BY currency) FROM statement_due),'[]'::jsonb) AS statement_due`);
-  const data = result.rows[0] as {
-    used: string;
-    has_payments: boolean;
-    outstanding: CreditCardCurrencyAmount[];
-    current_cycle: CreditCardCurrencyAmount[];
-    statement_due: CreditCardCurrencyAmount[];
-  };
-  const usedLimit = Number(data.used),
-    hasDue = data.statement_due.length > 0;
-  return {
-    card,
-    usedLimit,
-    availableLimit: card.creditLimit - usedLimit,
-    utilizationPercent: card.creditLimit > 0 ? (usedLimit / card.creditLimit) * 100 : 0,
-    currentCycleStart: dates.currentCycleStart.toISOString().slice(0, 10),
-    currentCycleEnd: dateKey(dates.currentCycleEnd),
-    lastClosingDate: dateKey(dates.lastClosingDate),
-    dueDate: dateKey(dates.dueDate),
-    currentCycle: data.current_cycle,
-    outstanding: data.outstanding,
-    statementDue: data.statement_due,
-    status:
-      usedLimit > card.creditLimit
-        ? "over_limit"
-        : hasDue && asOf > dates.dueDate
-          ? "overdue"
-          : hasDue && data.has_payments
-            ? "partial"
-            : "ok",
-  };
+   SELECT p.* FROM credit_card_payments p JOIN calendar c ON c.card=p.credit_card_id
+   WHERE p.deleted_at IS NULL AND p.occurred_at<=${instant}::timestamptz
+ ), ${cardPositions}, due_parts AS (
+   SELECT p.credit_card_id,p.statement_id,p.currency,p.remaining,
+     coalesce(s.due_at,(p.installment->>'due')::timestamptz) AS due_at,
+     p.installment->>'billingTimeZone' AS zone
+   FROM card_positions p JOIN calendar c ON c.card=p.credit_card_id
+   LEFT JOIN credit_card_statements s ON s.id=p.statement_id AND s.credit_card_id=p.credit_card_id
+   WHERE p.remaining_limit>0 AND CASE WHEN s.id IS NOT NULL THEN s.closed_at<=${instant}::timestamptz
+     WHEN p.installment IS NOT NULL THEN p.billed_at<=${instant}::timestamptz ELSE p.occurred_at<=c.last_close END
+ ), oldest AS (
+   SELECT DISTINCT ON (credit_card_id) credit_card_id,statement_id,due_at,zone FROM due_parts
+   WHERE due_at IS NOT NULL ORDER BY credit_card_id,due_at,statement_id,zone
+ ), grouped AS (
+   SELECT credit_card_id,currency,'outstanding' AS section,remaining AS amount FROM card_positions
+   UNION ALL SELECT credit_card_id,currency,'outstanding',-amount FROM movements WHERE kind='refund' AND original_record_id IS NULL
+   UNION ALL SELECT credit_card_id,currency,'due',remaining FROM due_parts
+   UNION ALL SELECT credit_card_id,m.currency,'cycle',CASE WHEN kind='refund' THEN -amount ELSE amount END
+     FROM movements m JOIN calendar c ON c.card=m.credit_card_id WHERE billed_at BETWEEN c.start_at AND c.end_at
+ ), currencies AS (
+   SELECT credit_card_id,section,currency,sum(amount) AS amount FROM grouped GROUP BY credit_card_id,section,currency HAVING sum(amount)>0.000001
+ ), breakdown AS (
+   SELECT credit_card_id,section,jsonb_agg(jsonb_build_object('currency',currency,'amount',amount) ORDER BY currency) AS items FROM currencies GROUP BY credit_card_id,section
+ ), spend AS (
+   SELECT credit_card_id,sum(CASE WHEN kind='refund' THEN -amount_in_limit_currency ELSE amount_in_limit_currency END) AS total FROM movements GROUP BY credit_card_id
+ ), paid AS (
+   SELECT credit_card_id,sum(amount_in_limit_currency) AS total,sum(applied) AS applied FROM applied_payments GROUP BY credit_card_id
+ ), assigned AS (
+   SELECT credit_card_id,sum(paid) AS used FROM card_positions GROUP BY credit_card_id
+ )
+ SELECT c.card AS id,greatest(0,coalesce(spend.total,0)-coalesce(paid.total,0)) AS used,
+   coalesce(paid.total-paid.applied,0) AS unassigned,greatest(0,coalesce(paid.applied,0)-coalesce(assigned.used,0)) AS credit,
+   o.due_at AS oldest,o.zone,coalesce(pool.amount,0)>0 AS partial,
+   coalesce(outstanding.items,'[]'::jsonb) AS outstanding,coalesce(due.items,'[]'::jsonb) AS due,coalesce(cycle.items,'[]'::jsonb) AS current_cycle
+ FROM calendar c LEFT JOIN spend ON spend.credit_card_id=c.card
+   LEFT JOIN paid ON paid.credit_card_id=c.card LEFT JOIN assigned ON assigned.credit_card_id=c.card
+   LEFT JOIN oldest o ON o.credit_card_id=c.card LEFT JOIN payment_pools pool ON pool.credit_card_id=c.card AND pool.statement_id=o.statement_id
+   LEFT JOIN breakdown outstanding ON outstanding.credit_card_id=c.card AND outstanding.section='outstanding'
+   LEFT JOIN breakdown due ON due.credit_card_id=c.card AND due.section='due'
+   LEFT JOIN breakdown cycle ON cycle.credit_card_id=c.card AND cycle.section='cycle'`);
+  const byId = new Map(result.rows.map((row) => [row.id, row]));
+  return cards.map((card) => {
+    const row = byId.get(card.id)!;
+    return presentCardSummary(card, asOf, {
+      usedLimit: Number(row.used),
+      partial: row.partial,
+      unassignedCredit: Number(row.unassigned),
+      statementCredit: Number(row.credit),
+      currentCycle: row.current_cycle,
+      outstanding: row.outstanding,
+      statementDue: row.due,
+      oldestDue: row.oldest ? new Date(row.oldest) : undefined,
+      dueZone: row.zone ?? undefined,
+    });
+  });
+}
+
+export async function getCreditCardSummary(db: Db, id: string, asOf = new Date()) {
+  return (await getCreditCardSummaries(db, asOf, id))[0] ?? null;
 }

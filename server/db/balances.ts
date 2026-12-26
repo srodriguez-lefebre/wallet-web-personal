@@ -1,6 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 
 import { accountBalanceMetricsSchema } from "../../shared/read-model-contract.js";
+import { cardPositions } from "./cards/positions.js";
 import { exchangeRateSql } from "./fx.js";
 import { asNumber } from "./mappers.js";
 
@@ -13,6 +14,7 @@ type BalanceRow = {
   totalBalance: string;
   reserved: string;
   freeBalance: string;
+  projectedBalance?: string;
   balanceInPrimary: string | null;
   totalBalanceInPrimary: string | null;
 };
@@ -22,7 +24,7 @@ export function accountBalanceMetricsSql(cutoff: SQL, now: Date, accountId?: str
   const sourceAmount = sql`CASE WHEN r.account_amount IS NOT NULL THEN CASE WHEN r.account_amount>0 AND r.account_amount<'Infinity'::numeric THEN r.account_amount ELSE 0 END WHEN r.currency=a.currency THEN r.amount ELSE 0 END`;
   const destinationAmount = sql`CASE WHEN r.destination_amount IS NOT NULL THEN CASE WHEN r.destination_amount>0 AND r.destination_amount<'Infinity'::numeric THEN r.destination_amount ELSE 0 END WHEN r.currency=a.currency THEN r.amount ELSE 0 END`;
   return sql`WITH prefs AS (
-    SELECT coalesce((SELECT primary_currency FROM settings LIMIT 1),'UYU') AS currency, ${cutoff}::timestamptz AS cutoff
+    SELECT coalesce((SELECT primary_currency FROM settings LIMIT 1),'UYU') AS currency, (${cutoff})::timestamptz AS cutoff
   ), active_accounts AS (SELECT * FROM accounts WHERE deleted_at IS NULL AND ${accountId ? sql`id=${accountId}::uuid` : sql`true`}),
   financial_records AS (
     SELECT r.* FROM records r CROSS JOIN prefs WHERE r.deleted_at IS NULL AND r.payment_status<>'cancelled' AND (prefs.cutoff IS NULL OR r.occurred_at<prefs.cutoff)
@@ -37,22 +39,7 @@ export function accountBalanceMetricsSql(cutoff: SQL, now: Date, accountId?: str
     SELECT c.* FROM credit_card_records c CROSS JOIN prefs WHERE c.deleted_at IS NULL AND (prefs.cutoff IS NULL OR c.occurred_at<prefs.cutoff)
   ), payments AS (
     SELECT p.* FROM credit_card_payments p CROSS JOIN prefs WHERE p.deleted_at IS NULL AND (prefs.cutoff IS NULL OR p.occurred_at<prefs.cutoff)
-  ), allocations AS (
-    SELECT a.* FROM credit_card_payment_allocations a JOIN payments p ON p.id=a.payment_id
-  ), payment_pools AS (
-    SELECT p.credit_card_id,p.statement_id,sum(coalesce((SELECT sum(a.amount_in_limit_currency) FROM allocations a WHERE a.payment_id=p.id),p.amount_in_limit_currency)) AS amount
-    FROM payments p GROUP BY p.credit_card_id,p.statement_id
-  ), net_purchases AS (
-    SELECT p.*,greatest(0,p.amount_in_limit_currency-coalesce((SELECT sum(r.amount_in_limit_currency) FROM movements r WHERE r.kind='refund' AND r.original_record_id=p.id AND r.credit_card_id=p.credit_card_id),0)) AS net
-    FROM movements p WHERE p.kind='purchase'
-  ), ordered_purchases AS (
-    SELECT p.*,coalesce(sum(net) OVER(PARTITION BY credit_card_id,statement_id ORDER BY occurred_at,id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING),0) AS prior
-    FROM net_purchases p
-  ), paid_purchases AS (
-    SELECT p.*,least(p.net,greatest(0,coalesce(pool.amount,0)-p.prior)) AS paid,
-      coalesce((SELECT sum(a.amount_in_limit_currency) FROM allocations a WHERE a.credit_card_record_id=p.id),0) AS historical_paid
-    FROM ordered_purchases p LEFT JOIN payment_pools pool ON pool.credit_card_id=p.credit_card_id AND pool.statement_id IS NOT DISTINCT FROM p.statement_id
-  ), released AS (
+  ), ${cardPositions}, released AS (
     SELECT account_id,sum(greatest(0,
       round(account_amount*least(amount_in_limit_currency,paid)/nullif(amount_in_limit_currency,0),2)
       -round(account_amount*least(amount_in_limit_currency,historical_paid)/nullif(amount_in_limit_currency,0),2))) AS amount
@@ -80,8 +67,15 @@ export async function getAccountBalanceMetrics(
 ) {
   const cutoff = query.cutoff
     ? sql`((${query.cutoff}::date+1)::timestamp AT TIME ZONE ${query.timeZone})`
-    : sql`NULL`;
-  const result = await db.execute<BalanceRow>(accountBalanceMetricsSql(cutoff, now));
+    : sql`${now.toISOString()}::timestamptz+interval '1 millisecond'`;
+  const present = accountBalanceMetricsSql(cutoff, now);
+  const result = await db.execute<BalanceRow>(
+    query.cutoff
+      ? present
+      : sql`WITH present AS (${present}),
+    projected AS (${accountBalanceMetricsSql(sql`NULL`, now)})
+    SELECT present.*,projected.balance AS "projectedBalance" FROM present JOIN projected USING("accountId")`,
+  );
   return accountBalanceMetricsSchema.parse(
     result.rows.map((row) => ({
       accountId: row.accountId,
@@ -89,6 +83,9 @@ export async function getAccountBalanceMetrics(
       totalBalance: asNumber(row.totalBalance),
       reserved: asNumber(row.reserved),
       freeBalance: asNumber(row.freeBalance),
+      ...(row.projectedBalance !== undefined
+        ? { projectedBalance: asNumber(row.projectedBalance) }
+        : {}),
       balanceInPrimary: row.balanceInPrimary === null ? null : asNumber(row.balanceInPrimary),
       totalBalanceInPrimary:
         row.totalBalanceInPrimary === null ? null : asNumber(row.totalBalanceInPrimary),

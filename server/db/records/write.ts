@@ -3,6 +3,8 @@ import { randomUUID } from "node:crypto";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 
 import { categoryReferenceQueries, rejectUnavailableCategories } from "../category-references.js";
+import { recordScheduleWrites } from "../cards/installments.js";
+import { batchAssert } from "../batch.js";
 import { cardStatementSyncQueries } from "../cards/cycles.js";
 import { isReviewCategory, splitImportNote } from "../../../shared/record-review.js";
 import { isFinancialRecord } from "../../../shared/record-status.js";
@@ -30,7 +32,14 @@ import {
   toNumeric,
 } from "../mappers.js";
 import { hasOwn } from "../patch.js";
-import { categories, creditCardRecords, recordGoals, records, recordTags } from "../schema.js";
+import {
+  categories,
+  creditCards,
+  creditCardRecords,
+  recordGoals,
+  records,
+  recordTags,
+} from "../schema.js";
 import {
   buildRecordMovementCompensations,
   buildRecordReservationMovements,
@@ -111,9 +120,17 @@ export async function createRecordsBulk(db: Db, drafts: RecordDraft[], importIds
   const associationsByInput = resolvedByInput.map((items, index) =>
     items.filter((item) => !unresolvedAutomaticByInput[index]!.goalIds.has(item.goalId)),
   );
+  const scheduledCards = drafts.flatMap((draft) =>
+    draft.installments && draft.creditCardId ? [draft.creditCardId] : [],
+  );
+  const terms = scheduledCards.length
+    ? await db.select().from(creditCards).where(inArray(creditCards.id, scheduledCards))
+    : [];
   const queries: unknown[] = [];
   inputs.forEach((input, index) => {
     const id = ids[index]!;
+    const movementId = randomUUID();
+    const plan = drafts[index]!.installments;
     if (input.creditCardId && input.categoryId) queries.push(genericCardPurchaseGuard(db, input));
     queries.push(
       db
@@ -123,7 +140,7 @@ export async function createRecordsBulk(db: Db, drafts: RecordDraft[], importIds
     if (input.creditCardId && input.categoryId)
       queries.push(
         db.insert(creditCardRecords).values({
-          id: randomUUID(),
+          id: movementId,
           creditCardId: input.creditCardId,
           walletRecordId: id,
           kind: input.type === "income" ? "refund" : "purchase",
@@ -140,6 +157,17 @@ export async function createRecordsBulk(db: Db, drafts: RecordDraft[], importIds
           occurredAt: new Date(input.occurredAt),
           deletedAt: input.paymentStatus === "cancelled" ? new Date() : null,
         }),
+      );
+    if (plan)
+      queries.push(
+        ...recordScheduleWrites(
+          db,
+          terms.find((c) => c.id === input.creditCardId),
+          movementId,
+          id,
+          input,
+          plan,
+        ),
       );
     if (input.tagIds.length)
       queries.push(
@@ -175,6 +203,7 @@ export async function createRecordsBulk(db: Db, drafts: RecordDraft[], importIds
       inputs.map((input) => input.categoryId),
       error,
     );
+    if (scheduledCards.length) recordCardMutationError(error);
     cardMutationError(error);
   }
   const [rows, tagRows, goalRows] = await db.batch([
@@ -315,6 +344,12 @@ export async function updateRecord(db: Db, id: string, input: RecordPatch) {
   if (hasOwn(input, "isFixed")) recordValues.isFixed = merged.isFixed ?? false;
   // Debt references are immutable, including pre-FK identifiers restored as history.
   const sideQueries = [];
+  const movementId = linked?.id ?? randomUUID();
+  if (
+    input.installments &&
+    (linked?.installment || linked?.kind === "refund" || !merged.creditCardId)
+  )
+    throw validationError("Open the original unscheduled credit purchase.");
   if (linked?.installment) {
     assertLinkedRefundMetadata(current, merged);
     sideQueries.push(
@@ -346,6 +381,11 @@ export async function updateRecord(db: Db, id: string, input: RecordPatch) {
     const values = {
       creditCardId: merged.creditCardId,
       walletRecordId: id,
+      cycleRule:
+        Date.parse(merged.occurredAt) !== existingRecord.occurredAt.getTime() ||
+        merged.creditCardId !== current.creditCardId
+          ? null
+          : (linked?.cycleRule ?? null),
       statementId:
         Date.parse(merged.occurredAt) !== existingRecord.occurredAt.getTime() ||
         merged.creditCardId !== current.creditCardId
@@ -369,7 +409,7 @@ export async function updateRecord(db: Db, id: string, input: RecordPatch) {
     sideQueries.push(
       linked
         ? db.update(creditCardRecords).set(values).where(eq(creditCardRecords.id, linked.id))
-        : db.insert(creditCardRecords).values({ id: randomUUID(), ...values }),
+        : db.insert(creditCardRecords).values({ id: movementId, ...values }),
     );
   } else if (linked) {
     sideQueries.push(
@@ -377,6 +417,14 @@ export async function updateRecord(db: Db, id: string, input: RecordPatch) {
         .update(creditCardRecords)
         .set({ deletedAt: new Date(), updatedAt: new Date() })
         .where(eq(creditCardRecords.id, linked.id)),
+    );
+  }
+  if (input.installments) {
+    const [terms] = merged.creditCardId
+      ? await db.select().from(creditCards).where(eq(creditCards.id, merged.creditCardId))
+      : [];
+    sideQueries.push(
+      ...recordScheduleWrites(db, terms, movementId, id, merged, input.installments),
     );
   }
   if (hasOwn(input, "tagIds")) {
@@ -501,6 +549,14 @@ export async function updateRecord(db: Db, id: string, input: RecordPatch) {
   );
   const guards = [
     recordFinancialSnapshotGuard(db, existingRecord, linked),
+    ...(input.installments && linked?.statementId
+      ? [
+          batchAssert(
+            db,
+            sql`NOT EXISTS (SELECT 1 FROM credit_card_payments p WHERE p.statement_id=${linked.statementId} AND p.deleted_at IS NULL)`,
+          ),
+        ]
+      : []),
     ...(!keepsPurchase && linked ? [recordCardDependencyGuard(db, id)] : []),
     ...(linked?.kind === "refund" && linked.originalRecordId
       ? [creditCardRecordGuard(db, linked.creditCardId, mapCreditCardRecord(linked), linked.id)]

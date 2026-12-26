@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, test } from "vitest";
 
 import { createPostgresTestDatabase } from "../../scripts/sandbox/postgres-test.js";
+import { listArchives, restoreArchive } from "./archives.js";
 import { createDb } from "./client.js";
 import * as repository from "./index.js";
 import { restoreWalletBackup } from "./wallet-restore.js";
@@ -135,4 +136,38 @@ test("legacy delete requests cannot erase archived retry identities or their his
       ])
     ).rows,
   ).toEqual([{ idempotency_key: "synthetic-retained-key" }]);
+});
+test("archive pages expose retained amounts, restore references and refuse unassigned legacy credits", async () => {
+  const db = createDb();
+  const page = await listArchives(db, { offset: 0 });
+  expect(page.items.map((x) => x.kind)).toEqual(
+    expect.arrayContaining([
+      "debts",
+      "tags",
+      "budgets",
+      "recurringDebts",
+      "investments",
+      "installmentPlans",
+      "cardPayments",
+    ]),
+  );
+  expect((await listArchives(db, { kind: "tags", offset: 0 })).total).toBe(1);
+  const entry = page.items.find((row) => row.id === payment);
+  expect(entry?.blocked).toBeTruthy();
+  await expect(restoreArchive(db, { kind: "cardPayments", id: payment })).rejects.toThrow();
+  for (const [kind, id] of [
+    ["tags", tag],
+    ["debts", debt],
+    ["budgets", budget],
+    ["recurringDebts", recurring],
+    ["investments", investment],
+    ["installmentPlans", plan],
+  ] as const) {
+    expect(await restoreArchive(db, { kind, id })).toEqual({ restored: true });
+    await expect(restoreArchive(db, { kind, id })).rejects.toThrow();
+  }
+  const visible = await repository.getWalletDataset(db);
+  expect(visible.tags).toContainEqual(expect.objectContaining({ id: tag }));
+  expect(visible.records[0]?.tagIds).toContain(tag);
+  expect(visible.debts[0]?.id).toBe(debt);
 });

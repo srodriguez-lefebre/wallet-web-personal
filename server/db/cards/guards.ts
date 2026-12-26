@@ -212,7 +212,7 @@ export function assertLinkedRefundMetadata(current: WalletRecord, merged: NewRec
       continue;
     if (current[key] !== merged[key])
       throw validationError(
-        "Bank-linked card refund financial history cannot be changed here. Use the Cards refund workflow.",
+        "The financial details of a confirmed schedule or bank-linked refund are locked. Edit its description or use the original card operation.",
       );
   }
 }

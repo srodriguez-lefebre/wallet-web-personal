@@ -1,3 +1,4 @@
+import { listArchives, restoreArchive } from "../../db/archives.js";
 import { bootstrapWallet, getWalletBackup, getWalletDataset } from "../../db/index.js";
 import { restoreWalletBackup } from "../../db/wallet-restore.js";
 import { bootstrapWalletReference, getWalletReference } from "../../db/reference.js";
@@ -10,6 +11,8 @@ export const walletHandlers = {
   "wallet.bootstrapReference": (ctx, { body }) => bootstrapWalletReference(ctx.db, body, ctx.now),
   "health.get": () => ({ ok: true, service: "wallet-web-personal" }),
   "wallet.get": (ctx) => getWalletDataset(ctx.db),
+  "archives.list": (ctx, { query }) => listArchives(ctx.db, query),
+  "archives.restore": (ctx, { params }) => restoreArchive(ctx.db, params),
   "wallet.exportPart": (ctx, { query }) => getBackupPart(ctx.db, query),
   "wallet.uploadPart": (ctx, { body }) =>
     stageTransferPart(ctx.db, extractBearerToken(ctx.req)!, body),
@@ -28,6 +31,8 @@ export const walletHandlers = {
   | "health.get"
   | "wallet.get"
   | "wallet.backup"
+  | "archives.list"
+  | "archives.restore"
   | "wallet.exportPart"
   | "wallet.uploadPart"
   | "wallet.commitRestore"

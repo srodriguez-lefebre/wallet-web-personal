@@ -22,7 +22,7 @@ import {
   recordTemplates,
   settings,
 } from "../schema.js";
-import { cardStatementSyncQueries, creditCardCycleQueries } from "./cycles.js";
+import { cardStatementSyncQueries } from "./cycles.js";
 import {
   cardMutationError,
   creditCardBankRefundAmount,
@@ -71,12 +71,26 @@ export async function updateCreditCard(db: Db, id: string, input: CreditCardPatc
   if (hasOwn(input, "creditLimit")) values.creditLimit = toNumeric(merged.creditLimit);
   if (hasOwn(input, "note")) values.note = merged.note ?? null;
   if (hasOwn(input, "isActive")) values.deletedAt = merged.isActive ? null : new Date();
+  // Freeze open purchases at the moment an issuer changes terms. Closed
+  // statements and agreed installments already carry their own dates.
+  const freeze =
+    hasOwn(input, "closingDay") || hasOwn(input, "dueDay") || hasOwn(input, "billingTimeZone");
   const result = await db.batch([
     lockCreditCard(db, id),
+    ...(freeze
+      ? [
+          db.execute(sql`UPDATE credit_card_records r SET cycle_rule=jsonb_build_object(
+       'closingDay',c.closing_day,'dueDay',c.due_day,'billingTimeZone',c.billing_time_zone)
+     FROM credit_cards c WHERE c.id=${id} AND r.credit_card_id=c.id AND r.deleted_at IS NULL
+      AND r.statement_id IS NULL AND r.installment IS NULL AND r.cycle_rule IS NULL
+      AND (c.closing_day,c.due_day,c.billing_time_zone) IS DISTINCT FROM
+       (${merged.closingDay}::int,${merged.dueDay}::int,${merged.billingTimeZone ?? "UTC"}::text)`),
+        ]
+      : []),
     db.update(creditCards).set(values).where(eq(creditCards.id, id)).returning(),
     ...cardStatementSyncQueries(db, id),
   ] as unknown as Parameters<Db["batch"]>[0]);
-  const row = (result[1] as (typeof creditCards.$inferSelect)[])[0];
+  const row = (result[freeze ? 2 : 1] as (typeof creditCards.$inferSelect)[])[0];
   return row ? mapCreditCard(row) : null;
 }
 
@@ -206,12 +220,6 @@ export async function createCreditCardRecord(
     accountImpactAtCreation: input.accountImpactAtCreation,
     occurredAt: new Date(input.occurredAt),
   };
-  const cycleQueries = await creditCardCycleQueries(
-    db,
-    creditCardId,
-    movementValues.id,
-    input.occurredAt,
-  );
   const walletRefundInsert = walletRefundValues
     ? db.execute(sql`
     INSERT INTO records (id, type, amount, currency, account_id, credit_card_id, category_id, counterparty_name,
@@ -262,7 +270,6 @@ export async function createCreditCardRecord(
         : []),
       ...(walletRefundInsert ? [walletRefundInsert] : []),
       db.insert(creditCardRecords).values({ ...movementValues, ...authoritativeRefund }),
-      ...cycleQueries,
       ...cardStatementSyncQueries(db, creditCardId),
     ]);
   } catch (error) {
@@ -325,10 +332,10 @@ export async function updateCreditCardRecord(
     values.accountImpactAtCreation = merged.accountImpactAtCreation;
   if (hasOwn(input, "occurredAt")) values.occurredAt = new Date(merged.occurredAt);
   if (merged.kind !== mapped.kind) throw validationError("Movement kind cannot be changed");
-  const cycleQueries =
-    Date.parse(merged.occurredAt) !== current.occurredAt.getTime()
-      ? await creditCardCycleQueries(db, creditCardId, id, merged.occurredAt)
-      : [];
+  if (Date.parse(merged.occurredAt) !== current.occurredAt.getTime()) {
+    values.statementId = null;
+    values.cycleRule = null;
+  }
   const refundBankAmount =
     merged.kind === "refund" && merged.originalRecordId
       ? creditCardBankRefundAmount(merged.originalRecordId, merged.amountInLimitCurrency, id)
@@ -355,7 +362,6 @@ export async function updateCreditCardRecord(
             isNull(creditCardRecords.walletRecordId),
           ),
         ),
-      ...cycleQueries,
       ...cardStatementSyncQueries(db, creditCardId),
     ]);
   } catch (error) {

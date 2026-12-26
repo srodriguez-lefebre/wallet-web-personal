@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { neonConfig } from "@neondatabase/serverless";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 
+import { getCardActivity, getCardSchedule } from "./activity.js";
 import { createPostgresTestDatabase } from "../../../scripts/sandbox/postgres-test.js";
 import { calculateCreditCardCategoryUsage } from "../../../shared/cards.js";
 import { selectPendingCardStatements } from "../../../src/lib/cards-presentation.js";
@@ -12,9 +13,10 @@ import { getWalletBackup, getWalletDataset } from "../dataset.js";
 import { listRecords } from "../records/list.js";
 import { restoreWalletBackup } from "../wallet-restore.js";
 import { payCreditCardStatement } from "./payments.js";
-import { ensureCreditCardStatements } from "./cycles.js";
+import { updateCreditCard } from "./movements.js";
+import { cardStatementSyncQueries, ensureCreditCardStatements } from "./cycles.js";
 import { schedulePurchase } from "./installments.js";
-import { getCreditCardSummary } from "./summary.js";
+import { getCreditCardSummaries, getCreditCardSummary } from "./summary.js";
 import { getCardCategoryUsage, getCardLedger, getCardStatementAgenda } from "./read-models.js";
 
 let fixture: Awaited<ReturnType<typeof createPostgresTestDatabase>>;
@@ -181,7 +183,28 @@ test("split once, reserve the full limit, project each closing and restore the o
   );
   const before = await getCreditCardSummary(db, card, now);
   await schedulePurchase(db, card, id, { total: 100, count: 3, deferred: false });
+  const byWallet = await getCardSchedule(db, card, { walletId: wallet }, now);
+  expect(byWallet?.parts).toHaveLength(3);
+  expect(byWallet?.lockedReason).toBeNull();
   const period = { from: "2026-11-01", to: "2026-11-30", timeZone: "America/Montevideo" };
+  const december = {
+    from: "2026-12-01",
+    to: "2026-12-31",
+    timeZone: "America/Montevideo",
+    installmentsOnly: "true" as const,
+  };
+  expect((await listRecords(db, december)).items).toHaveLength(0);
+  const drill = await listRecords(db, { ...december, spendingBasis: "statement", limit: 1 });
+  expect(drill.hasMore).toBe(false);
+  expect(drill.items[0]).toMatchObject({
+    id: wallet,
+    amount: 100,
+    billedInstallments: [{ number: 2, amount: 33.33, close: "2026-12-31T23:59:59.999Z" }],
+  });
+  expect(
+    (await listRecords(db, { ...december, from: period.from, spendingBasis: "statement" })).items[0]
+      ?.billedInstallments,
+  ).toHaveLength(2);
   expect((await getAnalyticsSummary(db, period)).expenses).toBeCloseTo(33.33 * 40);
   expect((await getAnalyticsSummary(db, { ...period, spendingBasis: "purchase" })).expenses).toBe(
     4000,
@@ -236,6 +259,30 @@ test("split once, reserve the full limit, project each closing and restore the o
       schedulePurchase(db, card, id, { total: 100, count: 1, deferred: false }),
     ).rejects.toThrow();
     const backup = await getWalletBackup(db);
+    const second = backup.creditCardRecords.find(
+      (m) =>
+        m.installment?.root === id &&
+        m.installment.deferred &&
+        m.installment.count === 3 &&
+        m.installment.number === 2,
+    )!;
+    for (const mutation of [
+      { total: 900 },
+      { limitTotal: 1 },
+      { due: "2040-01-01T00:00:00.000Z" },
+      { linked: false },
+      { deferred: false },
+      { number: 3 },
+    ]) {
+      await expect(
+        restoreWalletBackup(db, {
+          ...backup,
+          creditCardRecords: backup.creditCardRecords.map((p) =>
+            p.id === second.id ? { ...p, installment: { ...p.installment, ...mutation } } : p,
+          ),
+        }),
+      ).rejects.toThrow(/installment schedule/);
+    }
     const restored = await restoreWalletBackup(db, backup);
     expect(restored.creditCardRecords.filter((m) => m.installment?.root === id)).toHaveLength(3);
     await expect(
@@ -256,4 +303,141 @@ test("split once, reserve the full limit, project each closing and restore the o
   } finally {
     vi.setSystemTime(now);
   }
+});
+test("closing dates use issuer wall time and cannot drift after issuer changes", async () => {
+  const db = createDb(),
+    newId = randomUUID(),
+    id = randomUUID(),
+    open = randomUUID();
+  await fixture.pool.query(
+    "INSERT INTO credit_cards(id,name,issuer,last_four,credit_limit,limit_currency,closing_day,due_day,billing_time_zone,color,icon) VALUES ($1,'Local','Test','1234',500,'UYU',15,5,'America/Montevideo','blue','card')",
+    [newId],
+  );
+  await fixture.pool.query(
+    "INSERT INTO credit_card_records(id,credit_card_id,category_id,kind,amount,currency,amount_in_limit_currency,exchange_rate_to_limit_currency,occurred_at) VALUES($1,$2,$3,'purchase',120,'UYU',120,1,'2032-04-16T01:30:00Z'),($4,$2,$3,'purchase',10,'UYU',10,1,'2032-04-16T03:05:00Z')",
+    [id, newId, child, open],
+  );
+  await schedulePurchase(db, newId, id, { count: 3, total: 120, deferred: false });
+  await updateCreditCard(db, newId, { closingDay: 10, dueDay: 7, billingTimeZone: "UTC" });
+  const later = new Date("2033-01-01T12:00:00Z");
+  for (let i = 0; i < 2; i++) {
+    const queries = cardStatementSyncQueries(db, newId, later);
+    await db.batch([queries[0]!, ...queries.slice(1)]);
+  }
+  const ledger = await getCardLedger(db, newId);
+  const rows = ledger.creditCardRecords.filter((m) => m.installment);
+  expect(rows).toHaveLength(3);
+  expect(rows.find((m) => m.id === id)?.installment).toMatchObject({
+    close: "2032-04-16T02:59:59.999Z",
+    due: "2032-05-06T02:59:59.999Z",
+  });
+  for (const part of rows)
+    expect(ledger.creditCardStatements.find((s) => s.id === part.statementId)).toMatchObject({
+      cycleEnd: part.installment!.close,
+      dueAt: part.installment!.due,
+    });
+  const plain = ledger.creditCardRecords.find((m) => m.id === open)!;
+  expect(ledger.creditCardStatements.find((s) => s.id === plain.statementId)?.cycleEnd).toBe(
+    "2032-05-16T02:59:59.999Z",
+  );
+  expect(ledger.creditCardStatements).toHaveLength(3);
+});
+test("upcoming totals, unassigned credit and oldest unpaid statement agree after a partial and a future payment", async () => {
+  const db = createDb(),
+    cardId = randomUUID(),
+    purchaseId = randomUUID();
+  await fixture.pool.query(
+    "INSERT INTO credit_cards(id,name,issuer,last_four,credit_limit,limit_currency,closing_day,due_day,color,icon) VALUES ($1,'Upcoming','Test','9876',50,'UYU',17,5,'blue','card')",
+    [cardId],
+  );
+  await fixture.pool.query(
+    "INSERT INTO credit_card_records(id,credit_card_id,category_id,kind,amount,currency,amount_in_limit_currency,exchange_rate_to_limit_currency,occurred_at) VALUES($1,$2,$3,'purchase',120,'UYU',120,1,'2024-04-16')",
+    [purchaseId, cardId, child],
+  );
+  await schedulePurchase(db, cardId, purchaseId, { count: 3, total: 120, deferred: false });
+  const item = (await getCardLedger(db, cardId)).creditCardRecords.find(
+    (m) => m.id === purchaseId,
+  )!;
+  const april = new Date("2024-04-21T12:00:00Z");
+  const totals = async (asOf = april) =>
+    getAnalyticsSummary(
+      db,
+      { from: "2024-04-01", to: "2024-04-30", timeZone: "America/Montevideo" },
+      asOf,
+    );
+  expect((await totals()).nextInstallments).toEqual([{ currency: "UYU", amount: 40 }]);
+  await fixture.pool.query(
+    "INSERT INTO credit_card_payments(credit_card_id,amount,currency,amount_in_limit_currency,occurred_at) VALUES($1,20,'UYU',20,'2024-04-19')",
+    [cardId],
+  );
+  expect((await totals()).nextInstallments).toEqual([{ currency: "UYU", amount: 40 }]);
+  expect(await getCreditCardSummary(db, cardId, april)).toMatchObject({
+    overLimit: true,
+    unassignedCredit: 20,
+    status: "ok",
+  });
+  await payCreditCardStatement(db, cardId, item.statementId!, {
+    amount: 15,
+    amountInLimitCurrency: 15,
+    currency: "UYU",
+    occurredAt: "2024-04-20T12:00:00Z",
+  });
+  expect(await totals()).toMatchObject({
+    installmentMonth: "2024-05",
+    nextInstallments: [{ amount: 25 }],
+    scheduledInstallments: [{ amount: 40 }],
+  });
+  expect(await getCreditCardSummary(db, cardId, april)).toMatchObject({
+    overLimit: true,
+    status: "partial",
+  });
+  await payCreditCardStatement(db, cardId, item.statementId!, {
+    amount: 25,
+    amountInLimitCurrency: 25,
+    currency: "UYU",
+    occurredAt: "2024-04-24T12:00:00Z",
+  });
+  expect((await totals()).nextInstallments).toEqual([{ currency: "UYU", amount: 25 }]);
+  expect((await totals(new Date("2024-04-25"))).nextInstallments).toEqual([]);
+  const plan = await getCardSchedule(db, cardId, { movementId: purchaseId }, april);
+  expect(plan?.lockedReason).toBe("payment");
+  expect(plan?.parts.map((p) => p.remaining)).toEqual([25, 40, 40]);
+  expect(await getCardSchedule(db, card, { movementId: purchaseId })).toBeNull();
+  const atCutoff = await getCardActivity(db, cardId, 0, april);
+  expect(atCutoff.statements[0]).toMatchObject({
+    totalAmountInLimitCurrency: 40,
+    paidAmountInLimitCurrency: 15,
+    dueAmountInLimitCurrency: 25,
+    upcomingPayments: 25,
+    statement: { status: "partial" },
+  });
+  expect(atCutoff.statements[0]?.statement.paidAt).toBeUndefined();
+  expect(atCutoff.forecast).toEqual([
+    { month: "2024-05", currency: "UYU", amount: 25 },
+    { month: "2024-06", currency: "UYU", amount: 40 },
+    { month: "2024-07", currency: "UYU", amount: 40 },
+  ]);
+  await fixture.pool.query(
+    "INSERT INTO credit_card_records(credit_card_id,category_id,kind,amount,currency,amount_in_limit_currency,exchange_rate_to_limit_currency,occurred_at) SELECT $1,$2,'purchase',10,'UYU',10,1,'2024-04-20' FROM generate_series(1,47)",
+    [cardId, child],
+  );
+  const first = await getCardActivity(db, cardId, 0, april);
+  const lastPage = await getCardActivity(db, cardId, first.next!, april);
+  expect(first.movements).toHaveLength(40);
+  expect(lastPage.movements).toHaveLength(8);
+  expect(lastPage.next).toBeNull();
+  expect(lastPage.statements).toEqual(first.statements);
+  expect(first.statements).toEqual(atCutoff.statements);
+  expect(lastPage.forecast).toEqual(atCutoff.forecast);
+  const grouped = await getCreditCardSummaries(db, new Date("2024-08-19"));
+  expect(grouped.find((row) => row.card.id === cardId)).toMatchObject({
+    status: "overdue",
+    dueDate: "2024-06-05",
+    overLimit: true,
+    unassignedCredit: 20,
+  });
+  expect(await getCreditCardSummary(db, cardId, new Date("2024-05-21"))).toMatchObject({
+    status: "ok",
+    dueDate: "2024-06-05",
+  });
 });

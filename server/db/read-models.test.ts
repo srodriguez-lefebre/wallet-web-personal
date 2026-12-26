@@ -123,7 +123,7 @@ beforeAll(async () => {
     "INSERT INTO credit_card_records(credit_card_id,kind,amount,currency,amount_in_limit_currency,exchange_rate_to_limit_currency,category_id,account_id,account_amount,account_impact_at_creation,occurred_at) VALUES($1,'purchase',2,'USD',2,1,$2,$3,2.01,true,'2026-11-01T12:00:00Z')",
     [tieCard, category, tieBank],
   );
-  // A legacy payment without allocations must release the proportional reserve.
+  // No statement means unassigned credit. It cannot release this particular reserve.
   await fixture.pool.query(
     "INSERT INTO credit_card_payments(credit_card_id,amount,currency,amount_in_limit_currency,occurred_at) VALUES($1,1,'USD',1,'2026-11-02T12:00:00Z')",
     [tieCard],
@@ -152,7 +152,7 @@ test("account SQL aggregates preserve frozen transfers, review impact, refund-cr
     );
     expect(calls).toBe(1);
     const presented = accountBalancesFromMetrics(dataset, actual);
-    expect(actual.find((row) => row.accountId === tieBank)?.balance).toBe(999);
+    expect(actual.find((row) => row.accountId === tieBank)?.balance).toBe(997.99);
     for (const row of expected) {
       const result = actual.find((item) => item.accountId === row.account.id)!;
       expect(result).not.toHaveProperty("records");
@@ -268,4 +268,21 @@ test("balance comparison charts retain local cutoffs, FIFO credits and short-mon
       current: values[2]?.[i] ?? null,
     })),
   );
+});
+test("explicitly assigned legacy payments without allocations release the proportional bank reserve", async () => {
+  const statementId = randomUUID();
+  await fixture.pool.query(
+    "INSERT INTO credit_card_statements(id,credit_card_id,cycle_start,cycle_end,due_at,closed_at) VALUES($1,$2,'2026-10-21','2026-11-20','2026-12-05','2026-11-20')",
+    [statementId, tieCard],
+  );
+  await fixture.pool.query(
+    "UPDATE credit_card_records SET statement_id=$1 WHERE credit_card_id=$2",
+    [statementId, tieCard],
+  );
+  await fixture.pool.query(
+    "UPDATE credit_card_payments SET statement_id=$1 WHERE credit_card_id=$2",
+    [statementId, tieCard],
+  );
+  const results = await getAccountBalanceMetrics(createDb(), undefined, new Date("2026-12-01"));
+  expect(results.find((r) => r.accountId === tieBank)?.balance).toBe(999);
 });

@@ -31,6 +31,7 @@ export type NewTag = Omit<Tag, "id">;
 export type NewRecord = Omit<WalletRecord, "id">;
 export type RecordDraft = Omit<NewRecord, "exchangeRateToPrimary"> & {
   exchangeRateToPrimary?: number;
+  installments?: import("../../shared/schemas/records.js").PurchasePlan;
 };
 
 export type NewCreditCard = Omit<CreditCard, "id">;

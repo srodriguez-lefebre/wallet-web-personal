@@ -12,6 +12,7 @@ export const accountBalanceMetricSchema = z.object({
   totalBalance: z.number(),
   reserved: z.number(),
   freeBalance: z.number(),
+  projectedBalance: z.number().optional(),
   balanceInPrimary: z.number().nullable(),
   totalBalanceInPrimary: z.number().nullable(),
 });

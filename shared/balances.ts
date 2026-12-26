@@ -20,7 +20,7 @@ export function recordAmountForAccount(
 export function calculateAccountBalances(
   dataset: WalletDataset,
   now: Date,
-  cutoff?: Date,
+  cutoff: Date = now,
 ): AccountBalance[] {
   return dataset.accounts.map((account) => {
     const recordBalance = dataset.records.reduce((total, record) => {

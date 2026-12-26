@@ -12,8 +12,9 @@ import { trackPoolShutdown } from "./postgres-pool.js";
 export async function createPostgresTestDatabase(options: { empty?: boolean } = {}) {
   const config = inject("walletPostgres");
   if (!config) throw new Error("PostgreSQL globalSetup is missing");
+  const { disposeWithCluster, ...pgConfig } = config;
   const database = `wallet_test_${randomUUID().replaceAll("-", "")}`;
-  const admin = new Pool({ ...config, database: "postgres" });
+  const admin = new Pool({ ...pgConfig, database: "postgres" });
   const closeAdmin = trackPoolShutdown(admin);
   const start = performance.now();
   const trace = (event: string, started: number, detail: Record<string, number> = {}) => {
@@ -33,7 +34,7 @@ export async function createPostgresTestDatabase(options: { empty?: boolean } = 
     throw error;
   }
   trace("create", start);
-  const pool = new Pool({ ...config, database, max: 8 });
+  const pool = new Pool({ ...pgConfig, database, max: 8 });
   const closePool = trackPoolShutdown(pool);
   const previousUrl = process.env.DATABASE_URL;
   const previousFetch: unknown = neonConfig.fetchFunction,
@@ -116,6 +117,7 @@ export async function createPostgresTestDatabase(options: { empty?: boolean } = 
       try {
         await closePool();
         trace("drain", closeStarted, counts);
+        if (disposeWithCluster) return;
         const dropStarted = performance.now();
         await admin.query(`DROP DATABASE "${database}"`);
         trace("drop", dropStarted, counts);
