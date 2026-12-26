@@ -78,6 +78,7 @@ export const debtPaymentSchema = z.object({
 });
 
 export const debtPatchSchema = nonEmptyPatch({
+  expectedPendingAmount: nonnegativeMoneySchema.nullable().optional(),
   adjustmentReason: z.string().trim().min(1).max(300).optional(),
   name: z.string().min(1).optional(),
   direction: debtDirectionSchema.optional(),

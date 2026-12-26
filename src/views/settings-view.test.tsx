@@ -62,6 +62,28 @@ test("untouched defaults follow refreshed reference settings", async () => {
   }
 });
 
+test("local mail classification patches only the opt-out preference", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  update.mockResolvedValue(undefined);
+  let tree!: ReturnType<typeof create>;
+  await act(async () => {
+    tree = create(<SettingsView />);
+  });
+  try {
+    expect(JSON.stringify(tree.toJSON())).toContain("OpenAI is not configured");
+    const local = tree.root
+      .findAllByType("label")
+      .find((row) =>
+        row
+          .findAllByType("strong")
+          .some((label) => label.children.includes("Use local rules only")),
+      )!;
+    await act(async () => local.findByType("input").props.onChange({ target: { checked: true } }));
+    expect(update).toHaveBeenCalledWith({ localClassificationOnly: true });
+  } finally {
+    await act(async () => tree.unmount());
+  }
+});
 test("settings provide the template management section", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   let tree!: ReturnType<typeof create>;

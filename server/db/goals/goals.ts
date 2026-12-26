@@ -198,11 +198,20 @@ export async function updateGoal(db: Db, id: string, input: GoalPatch) {
 export async function deleteGoal(db: Db, id: string) {
   const queries: unknown[] = [
     ...goalReservationLockQueries(db, [id]),
-    db.update(budgets).set({ goalId: null, updatedAt: new Date() }).where(eq(budgets.goalId, id)),
+    db
+      .update(budgets)
+      .set({ deletedAt: new Date(), updatedAt: new Date() })
+      .where(
+        and(
+          eq(budgets.goalId, id),
+          isNull(budgets.deletedAt),
+          sql`EXISTS (SELECT 1 FROM goals WHERE id=${id} AND deleted_at IS NULL)`,
+        ),
+      ),
     db
       .update(goals)
       .set({ deletedAt: new Date(), updatedAt: new Date() })
-      .where(eq(goals.id, id))
+      .where(and(eq(goals.id, id), isNull(goals.deletedAt)))
       .returning(),
     db.execute(sql`insert into goal_reservation_movements (goal_id, account_id, type, amount, currency, note)
       select ${id}::uuid, account_id, 'release', sum(case when type in ('reserve','restore') then amount else -amount end), currency, 'Liberación al archivar Goal'

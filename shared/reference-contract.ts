@@ -30,6 +30,7 @@ export const walletReferenceSchema = walletDatasetSchema
   .extend({
     classificationConfigured: z.boolean().optional(),
     merchantCorrections: z.array(recordReviewBaselineSchema).default([]),
+    archivedDebtRecordCounts: z.record(uuidSchema, z.number().int().nonnegative()).optional(),
     debtRecordCounts: z.record(uuidSchema, z.number().int().nonnegative()).default({}),
     recordSummary: z.object({
       from: z.iso.date().nullable(),

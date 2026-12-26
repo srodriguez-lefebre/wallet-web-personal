@@ -72,8 +72,19 @@ test("protected debt identity, documented balance adjustments, voided retries an
     fixture.pool.query("UPDATE debts SET direction='receivable' WHERE id=$1", [debt.id]),
   ).rejects.toMatchObject({ code: "23514" });
   await expect(updateDebt(db, debt.id, { pendingAmount: 80 })).rejects.toThrow(/reason/);
+  await expect(
+    updateDebt(db, debt.id, {
+      pendingAmount: 85,
+      expectedPendingAmount: 200,
+      adjustmentReason: "Stale edit",
+    }),
+  ).rejects.toThrow(/balance changed/);
   expect(
-    await updateDebt(db, debt.id, { pendingAmount: 80, adjustmentReason: "Credit note" }),
+    await updateDebt(db, debt.id, {
+      pendingAmount: 80,
+      expectedPendingAmount: 100,
+      adjustmentReason: "Credit note",
+    }),
   ).toMatchObject({
     pendingAmount: 80,
     adjustments: [{ pendingBefore: 100, pendingAfter: 80, reason: "Credit note" }],

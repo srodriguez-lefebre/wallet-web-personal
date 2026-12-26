@@ -78,5 +78,7 @@ export function useWallet() {
     recordSummary: reference.recordSummary,
     merchantCorrections: reference.merchantCorrections,
     debtRecordCounts: reference.debtRecordCounts,
+    archivedDebtRecordCounts: reference.archivedDebtRecordCounts,
+    classificationConfigured: reference.classificationConfigured,
   };
 }

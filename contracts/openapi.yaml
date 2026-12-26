@@ -1370,6 +1370,7 @@ paths:
               - budgets
               - investments
               - installmentPlans
+              - cardRecords
               - cardPayments
               - records
             type: string
@@ -1437,6 +1438,7 @@ paths:
                                 - budgets
                                 - investments
                                 - installmentPlans
+                                - cardRecords
                                 - cardPayments
                                 - records
                               type: string
@@ -1518,6 +1520,7 @@ paths:
               - budgets
               - investments
               - installmentPlans
+              - cardRecords
               - cardPayments
               - records
             type: string
@@ -8335,6 +8338,11 @@ paths:
                           pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
                           type: string
                     - type: "null"
+                expectedPendingAmount:
+                  anyOf:
+                    - minimum: 0
+                      type: number
+                    - type: "null"
                 isVisible:
                   type: boolean
                 name:
@@ -12004,6 +12012,13 @@ paths:
             enum:
               - exact
               - descendants
+            type: string
+        - in: query
+          name: debtId
+          required: false
+          schema:
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
             type: string
         - in: query
           name: recordId
@@ -21238,6 +21253,16 @@ paths:
                                 - id
                               type: object
                             type: array
+                          archivedDebtRecordCounts:
+                            additionalProperties:
+                              maximum: 9007199254740991
+                              minimum: 0
+                              type: integer
+                            propertyNames:
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                              type: string
+                            type: object
                           budgets:
                             items:
                               additionalProperties: false
@@ -22438,6 +22463,16 @@ paths:
                             - id
                           type: object
                         type: array
+                      archivedDebtRecordCounts:
+                        additionalProperties:
+                          maximum: 9007199254740991
+                          minimum: 0
+                          type: integer
+                        propertyNames:
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                          type: string
+                        type: object
                       budgets:
                         items:
                           additionalProperties: false

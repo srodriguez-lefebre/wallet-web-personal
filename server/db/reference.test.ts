@@ -143,6 +143,7 @@ test("compact reference metadata keeps global merchant rules and debt counts bey
     expect(data.recordsPage.items.map((row) => row.id)).toEqual([ids[1]]);
     expect(data.reference.merchantCorrections.map((row) => row.id)).toEqual([ids[2]]);
     expect(data.reference.debtRecordCounts[debt]).toBe(7);
+    expect(data.reference.archivedDebtRecordCounts?.[debt]).toBe(1);
     for (const rule of data.reference.merchantCorrections) {
       expect(rule).not.toHaveProperty("amount");
       expect(rule).not.toHaveProperty("currency");

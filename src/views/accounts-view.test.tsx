@@ -122,7 +122,7 @@ test("creating succeeds once even when the primary-account step needs a retry", 
   await mount();
   await act(async () =>
     tree!.root
-      .findByProps({ placeholder: "Banco, efectivo, tarjeta..." })
+      .findByProps({ placeholder: "Bank, cash or savings" })
       .props.onChange({ target: { value: "New bank" } }),
   );
   await act(async () => {
@@ -145,7 +145,7 @@ test("double creation submits a single request and preserves the form after fail
   await mount();
   await act(async () =>
     tree!.root
-      .findByProps({ placeholder: "Banco, efectivo, tarjeta..." })
+      .findByProps({ placeholder: "Bank, cash or savings" })
       .props.onChange({ target: { value: "Retained bank" } }),
   );
   let first!: Promise<unknown>;
@@ -159,16 +159,14 @@ test("double creation submits a single request and preserves the form after fail
     fail(new Error("Offline"));
     await Promise.allSettled([first, second]);
   });
-  expect(tree!.root.findByProps({ placeholder: "Banco, efectivo, tarjeta..." }).props.value).toBe(
+  expect(tree!.root.findByProps({ placeholder: "Bank, cash or savings" }).props.value).toBe(
     "Retained bank",
   );
 });
 test("pending aggregate withholds account balances and displays its loading state", async () => {
   complete = false;
   await mount();
-  expect(
-    tree!.root.findAllByType("div").filter((node) => node.props.role === "button"),
-  ).toHaveLength(0);
+  expect(tree!.root.findAllByType("article")).toHaveLength(0);
   expect(tree!.root.findByProps({ role: "status" }).props.children).toBe("Loading accounts...");
 });
 
@@ -178,6 +176,10 @@ test("a successful archive is not repeated when another account save fails", asy
   await act(async () =>
     tree!.root.findAllByProps({ "aria-label": "Archive account" })[0]!.props.onClick(),
   );
+  expect(actions.deleteAccount).not.toHaveBeenCalled();
+  await act(async () => {
+    tree!.root.findByType("form").props.onSubmit({ preventDefault() {} });
+  });
   await act(async () =>
     tree!.root
       .findByProps({ placeholder: "Account name" })
@@ -214,8 +216,7 @@ test("primary selection is single flight and a failure remains visible", async (
 test("revealing a hidden account preserves the existing account cards and their balance values", async () => {
   dataset.accounts[1]!.isVisible = false;
   await mount();
-  const accountCards = () =>
-    tree!.root.findAllByType("div").filter((node) => node.props.role === "button");
+  const accountCards = () => tree!.root.findAllByType("article");
   expect(accountCards()).toHaveLength(1);
   const originalBalance = accountCards()[0]!
     .findByProps({ className: "text-3xl font-semibold" })

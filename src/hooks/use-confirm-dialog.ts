@@ -4,6 +4,7 @@ interface Confirmation {
   title: string;
   description: string;
   confirmLabel?: string;
+  destructive?: boolean;
 }
 
 /** A cancelled/unmounted dialog must settle its caller before any mutation starts. */
@@ -41,6 +42,7 @@ export function useConfirmDialog() {
       title: request?.title ?? "Confirm change",
       description: request?.description ?? "",
       confirmLabel: request?.confirmLabel ?? "Confirm",
+      destructive: request?.destructive ?? true,
       onOpenChange: (open: boolean) => {
         if (!open) finish(false);
       },

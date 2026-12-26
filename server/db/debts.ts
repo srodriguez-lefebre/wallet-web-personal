@@ -124,6 +124,11 @@ export async function updateDebt(db: Db, id: string, input: DebtPatch) {
     .limit(1);
   if (!current) return null;
   const mapped = mapDebt(current);
+  if (
+    input.expectedPendingAmount !== undefined &&
+    input.expectedPendingAmount !== (mapped.pendingAmount ?? null)
+  )
+    throw conflictError("The balance changed. Reopen this debt before saving an adjustment.");
   const merged = mergePatch(debtSchema, mapped, input, [
     "originalAmount",
     "pendingAmount",

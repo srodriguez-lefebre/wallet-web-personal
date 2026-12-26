@@ -98,8 +98,8 @@ export async function getWalletReference(
         ),
       )
       .orderBy(desc(records.occurredAt), desc(records.id)),
-    debtCounts: db.execute<{ debtId: string; count: string }>(
-      sql`SELECT debt_id AS "debtId", count(*)::text AS count FROM records WHERE deleted_at IS NULL AND debt_id IS NOT NULL GROUP BY debt_id`,
+    debtCounts: db.execute<{ debtId: string; count: string; archived: string }>(
+      sql`SELECT debt_id AS "debtId", count(*) FILTER(WHERE deleted_at IS NULL)::text AS count,count(*) FILTER(WHERE deleted_at IS NOT NULL)::text AS archived FROM records WHERE debt_id IS NOT NULL GROUP BY debt_id`,
     ),
     metadata:
       db.execute(sql`WITH local_records AS (SELECT *, (occurred_at AT TIME ZONE ${query.timeZone})::date AS local_date FROM records WHERE deleted_at IS NULL)
@@ -140,7 +140,14 @@ export async function getWalletReference(
       ({ record }) => record,
     ),
     debtRecordCounts: Object.fromEntries(
-      rows.debtCounts.rows.map((row) => [row.debtId, asNumber(row.count)]),
+      rows.debtCounts.rows
+        .filter((row) => asNumber(row.count) > 0)
+        .map((row) => [row.debtId, asNumber(row.count)]),
+    ),
+    archivedDebtRecordCounts: Object.fromEntries(
+      rows.debtCounts.rows
+        .filter((row) => asNumber(row.archived) > 0)
+        .map((row) => [row.debtId, asNumber(row.archived)]),
     ),
     tags: rows.tags.map(mapTag),
     creditCards: rows.cards.map(mapCreditCard),

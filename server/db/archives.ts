@@ -6,10 +6,11 @@ import {
   type ArchiveParams,
 } from "../../shared/archive-contract.js";
 import { conflictError } from "../api/errors.js";
-import { refreshCreditCardStatements } from "./cards/cycles.js";
-import { lockCreditCard } from "./cards/guards.js";
+import { cardStatementSyncQueries, refreshCreditCardStatements } from "./cards/cycles.js";
+import { creditCardRecordGuard, cardMutationError, lockCreditCard } from "./cards/guards.js";
 import { lockCategoryWrites } from "./category-references.js";
-import { creditCardPayments } from "./schema.js";
+import { mapCreditCardRecord } from "./mappers.js";
+import { creditCardRecords, creditCardPayments } from "./schema.js";
 
 import type { Db } from "./input-types.js";
 
@@ -23,6 +24,7 @@ interface Policy {
   table: string;
   money?: string;
   name?: SQL;
+  include?: SQL;
   allowed?: SQL;
   reactivate?: SQL;
   reason?: string;
@@ -66,6 +68,22 @@ const policies: Record<ArchiveParams["kind"], Policy> = {
     money: "total_amount",
     allowed: sql`${activeAccount} AND ${activeCategory}`,
   },
+  cardRecords: {
+    table: "credit_card_records",
+    money: "amount",
+    name: sql`coalesce(nullif(x.counterparty_name,''),(SELECT c.name FROM credit_cards c WHERE c.id=x.credit_card_id),'Card')||' · '||x.kind||' · '||to_char(x.occurred_at AT TIME ZONE 'UTC','YYYY-MM-DD')`,
+    include: sql`x.wallet_record_id IS NULL AND x.installment IS NULL`,
+    allowed: sql`${activeAccount} AND ${activeCategory}
+   AND EXISTS(SELECT 1 FROM credit_cards c WHERE c.id=x.credit_card_id AND c.deleted_at IS NULL)
+   AND (x.statement_id IS NULL OR EXISTS(SELECT 1 FROM credit_card_statements s WHERE s.id=x.statement_id AND s.credit_card_id=x.credit_card_id))
+   AND (x.kind='purchase' OR (x.kind='refund' AND NOT x.account_impact_at_creation AND EXISTS(
+    SELECT 1 FROM credit_card_records p WHERE p.id=x.original_record_id AND p.kind='purchase' AND p.deleted_at IS NULL AND p.installment IS NULL
+      AND NOT p.account_impact_at_creation AND p.currency=x.currency AND p.exchange_rate_to_limit_currency=x.exchange_rate_to_limit_currency
+      AND p.amount>=x.amount+coalesce((SELECT sum(r.amount) FROM credit_card_records r WHERE r.original_record_id=p.id AND r.deleted_at IS NULL),0)
+   )))`,
+    reason:
+      "Check the card, category, account and refundable balance. Bank refunds require the original linked record.",
+  },
   cardPayments: {
     table: "credit_card_payments",
     money: "amount",
@@ -95,7 +113,7 @@ export async function listArchives(db: Db, { kind, offset }: ArchiveQuery) {
      ${p.money ? sql.identifier(p.money) : sql`NULL::numeric`} AS amount,
      ${p.money ? sql`x.currency` : sql`NULL::text`} AS currency,
      CASE WHEN ${canRestore(p)} THEN NULL::text ELSE ${p.reason ?? "Restore linked items first."}::text END AS blocked
-   FROM ${sql.identifier(p.table)} x WHERE x.deleted_at IS NOT NULL`,
+   FROM ${sql.identifier(p.table)} x WHERE x.deleted_at IS NOT NULL AND (${p.include ?? sql`true`})`,
     );
   const result = await db.execute(sql`WITH archived AS (${sql.join(sources, sql` UNION ALL `)})
   SELECT (SELECT count(*)::int FROM archived) AS total,
@@ -110,6 +128,28 @@ export async function listArchives(db: Db, { kind, offset }: ArchiveQuery) {
     next: Number(row.total) > offset + size ? offset + size : null,
     historicReferences: Number(row.historic),
   });
+}
+
+async function reactivateMovement(db: Db, id: string) {
+  const [row] = await db.select().from(creditCardRecords).where(eq(creditCardRecords.id, id));
+  if (!row?.deletedAt || row.walletRecordId || row.installment)
+    throw conflictError("This movement is no longer available for restoration.");
+  const policy = policies.cardRecords;
+  try {
+    const [, , , result] = await db.batch([
+      lockCategoryWrites(db),
+      lockCreditCard(db, row.creditCardId),
+      creditCardRecordGuard(db, row.creditCardId, mapCreditCardRecord(row), id),
+      db.execute(sql`UPDATE credit_card_records x SET deleted_at=NULL,updated_at=now()
+      WHERE x.id=${id} AND x.credit_card_id=${row.creditCardId} AND x.deleted_at IS NOT NULL
+        AND date_trunc('milliseconds', x.deleted_at)=${row.deletedAt.toISOString()}::timestamptz
+        AND (${policy.include!}) AND (${canRestore(policy)}) RETURNING x.id`),
+      ...cardStatementSyncQueries(db, row.creditCardId),
+    ]);
+    if (!result.rows.length) throw conflictError(policy.reason!);
+  } catch (error) {
+    cardMutationError(error);
+  }
 }
 
 async function reactivatePayment(db: Db, id: string) {
@@ -144,6 +184,7 @@ async function reactivatePayment(db: Db, id: string) {
 
 export async function restoreArchive(db: Db, { kind, id }: ArchiveParams) {
   if (kind === "cardPayments") await reactivatePayment(db, id);
+  else if (kind === "cardRecords") await reactivateMovement(db, id);
   else {
     const policy = policies[kind];
     const [, row] = await db.batch([

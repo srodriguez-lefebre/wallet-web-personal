@@ -62,6 +62,9 @@ const InvestmentDetailView = lazy(() =>
     default: module.InvestmentDetailView,
   })),
 );
+const PlansView = lazy(() =>
+  import("@/views/plans-view").then((module) => ({ default: module.PlansView })),
+);
 const InvestmentsView = lazy(() =>
   import("@/views/investments-view").then((module) => ({
     default: module.InvestmentsView,
@@ -156,6 +159,7 @@ function ProtectedApp() {
                 <Route path="/goals" element={<GoalsView />} />
                 <Route path="/goals/:goalId" element={<GoalDetailView />} />
                 <Route path="/debts" element={<DebtsView />} />
+                <Route path="/plans" element={<PlansView />} />
                 <Route path="/investments" element={<InvestmentsView />} />
                 <Route path="/investments/:investmentId" element={<InvestmentDetailView />} />
                 <Route path="/data" element={<ImportsView />} />

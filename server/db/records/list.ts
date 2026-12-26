@@ -74,6 +74,7 @@ export async function listRecords(
   filters: {
     type?: string;
     recordId?: string;
+    debtId?: string;
     installmentsOnly?: "true";
     spendingBasis?: "statement" | "purchase";
     accountId?: string;
@@ -94,6 +95,7 @@ export async function listRecords(
   } = {},
 ) {
   const clauses = [isNull(records.deletedAt)];
+  if (filters.debtId) clauses.push(eq(records.debtId, filters.debtId));
   if (filters.recordId) clauses.push(eq(records.id, filters.recordId));
   if (filters.type && filters.type !== "all") {
     clauses.push(eq(records.type, filters.type as WalletRecord["type"]));

@@ -13,6 +13,7 @@ export const archiveLabels = {
   budgets: "Budgets",
   investments: "Investments",
   installmentPlans: "Manual plans",
+  cardRecords: "Card movements",
   cardPayments: "Voided card payments",
   records: "Records",
 } as const;

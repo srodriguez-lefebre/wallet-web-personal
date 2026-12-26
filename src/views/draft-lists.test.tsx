@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { mockWalletData } from "@shared/mock-data";
 
 import { GoalsView } from "./goals-view";
+import { PlansView } from "./plans-view";
 import { InvestmentsView } from "./investments-view";
 
 import { withWalletMetadata } from "@/test/legacy-wallet-view";
@@ -30,6 +31,15 @@ vi.mock("@/hooks/wallet-entities", async () => {
 });
 vi.mock("@/lib/use-action-toast", () => ({
   useActionToast: () => ({ toast: null, runAction: createActionToastRunner(reportedToast) }),
+}));
+vi.mock("@/components/ui/form/category-combobox", () => ({
+  CategoryCombobox: ({ onChange }: { onChange: (id: string) => void }) => (
+    <button
+      type="button"
+      aria-label="Select category"
+      onClick={() => onChange(dataset.categories[0]!.id)}
+    />
+  ),
 }));
 vi.mock("@/components/ui/dialog", () => ({
   Dialog: () => null,
@@ -77,7 +87,13 @@ async function save() {
 test("failed installment creation retains fields, reports the error and submits once while pending", async () => {
   installment.mockRejectedValue(new Error("Synthetic installment offline"));
   await act(async () => {
-    tree = create(<InvestmentsView />);
+    tree = create(<PlansView />);
+  });
+  await act(async () => {
+    tree!.root
+      .findByProps({ id: "plan-account" })
+      .props.onChange({ target: { value: dataset.accounts[0]!.id } });
+    tree!.root.findByProps({ "aria-label": "Select category" }).props.onClick();
   });
   for (const [placeholder, value] of [
     ["Installment plan", "Retained plan"],

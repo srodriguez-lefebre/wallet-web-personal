@@ -16,7 +16,7 @@ import {
   creditCardStatementStatusAfterPaymentChange,
 } from "../../shared/cards.js";
 import { recordPatchSchema } from "../../shared/schemas.js";
-import { restoreArchive } from "./archives.js";
+import { listArchives, restoreArchive } from "./archives.js";
 import { createDb } from "./client.js";
 import {
   createCreditCardPayment,
@@ -165,6 +165,26 @@ test("one create or edit writes the exact draft and schedule or rolls both back"
   expect(end.records.find((r) => r.id === another.id)?.amount).toBe(100);
   expect(end.records).toHaveLength(3);
   expect(end.creditCardRecords).toHaveLength(7);
+});
+test("card movement archive restores standalone charges and validates the current refundable balance", async () => {
+  const db = createDb();
+  const original = await purchase();
+  await deleteCreditCardRecord(db, cardId, original.id);
+  const page = await listArchives(db, { kind: "cardRecords", offset: 0 });
+  expect(page.items).toMatchObject([{ id: original.id, amount: 100, blocked: null }]);
+  await restoreArchive(db, { kind: "cardRecords", id: original.id });
+  await expect(restoreArchive(db, { kind: "cardRecords", id: original.id })).rejects.toThrow();
+  const credit = await refund(original.id, 70);
+  await deleteCreditCardRecord(db, cardId, credit.id);
+  await restoreArchive(db, { kind: "cardRecords", id: credit.id });
+  await deleteCreditCardRecord(db, cardId, credit.id);
+  await refund(original.id, 60);
+  const blocked = await listArchives(db, { kind: "cardRecords", offset: 0 });
+  expect(blocked.items[0]?.blocked).toContain("refundable");
+  await expect(restoreArchive(db, { kind: "cardRecords", id: credit.id })).rejects.toThrow();
+  expect(
+    (await getWalletDataset(db)).creditCardRecords.map((r) => r.amount).sort((a, b) => a - b),
+  ).toEqual([60, 100]);
 });
 test("refund edits cannot exceed a purchase including sibling refunds", async () => {
   const original = await purchase();

@@ -12,6 +12,7 @@ import { importSnapshot } from "../../scripts/sandbox/snapshot.js";
 import { calculateAccountBalances } from "../../shared/balances.js";
 import { calculateGoalProgress } from "../../shared/goals.js";
 import { recordSchema } from "../../shared/schemas.js";
+import { restoreArchive } from "./archives.js";
 import { createDb } from "./client.js";
 import {
   createGoalReservation,
@@ -186,6 +187,21 @@ test.each(["delete", "cancel", "edit"])(
     expect(await listGoalReservations(createDb())).toEqual([]);
   },
 );
+test("goal archival retains the scope of linked budgets and allows restoring both", async () => {
+  const id = randomUUID(),
+    db = createDb();
+  await pg.query(
+    "INSERT INTO budgets(id,name,limit_amount,currency,goal_id,color) VALUES($1,'Linked budget',150,'UYU',$2,'blue')",
+    [id, goalId],
+  );
+  expect(await deleteGoal(db, goalId)).toBe(true);
+  expect(await deleteGoal(db, goalId)).toBe(false);
+  expect((await getWalletDataset(db)).budgets).toHaveLength(0);
+  await expect(restoreArchive(db, { kind: "budgets", id })).rejects.toThrow();
+  await restoreArchive(db, { kind: "goals", id: goalId });
+  await restoreArchive(db, { kind: "budgets", id });
+  expect((await getWalletDataset(db)).budgets).toMatchObject([{ id, goalId }]);
+});
 test("concurrent partial releases cannot overdraw the SQL ledger", async () => {
   await reserve();
   const results = await Promise.allSettled(

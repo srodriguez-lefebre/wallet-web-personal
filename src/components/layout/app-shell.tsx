@@ -3,6 +3,7 @@ import {
   BarChart3,
   Banknote,
   CalendarDays,
+  ListChecks,
   CreditCard as CreditCardIcon,
   Download,
   Flag,
@@ -42,6 +43,7 @@ const navItems = [
   { label: "Goals", href: "/goals", icon: Flag },
   { label: "Debts", href: "/debts", icon: Banknote },
   { label: "Investments", href: "/investments", icon: LineChart },
+  { label: "Manual plans", href: "/plans", icon: ListChecks },
   { label: "Data", href: "/data", icon: Download },
   { label: "Settings", href: "/settings", icon: Settings },
 ];
@@ -124,7 +126,7 @@ export function AppShell({ children }: PropsWithChildren) {
   }
   const groups = [
     { title: "Everyday", from: 0, to: 4 },
-    { title: "Planning", from: 4, to: 8 },
+    { title: "Planning", from: 4, to: 9 },
   ];
   const moreActive = !navItems
     .slice(0, 3)
@@ -156,7 +158,7 @@ export function AppShell({ children }: PropsWithChildren) {
               {links(group.from, group.to)}
             </div>
           ))}
-          <div className="mt-auto border-t pt-3">{links(8)}</div>
+          <div className="mt-auto border-t pt-3">{links(9)}</div>
         </nav>
       </aside>
       <div className="min-w-0 lg:pl-[13.75rem]">
