@@ -127,6 +127,7 @@ export type CreditCardPatch = z.infer<typeof creditCardPatchSchema>;
 export type CreditCardRecordPatch = z.infer<typeof creditCardRecordPatchSchema>;
 
 export const cardStatementResponseSchema = z.object({
+  billingTimeZone: billingZoneSchema.optional(),
   ...id,
   creditCardId: uuidSchema,
   cycleStart: instantSchema,

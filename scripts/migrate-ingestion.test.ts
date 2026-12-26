@@ -1,22 +1,13 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { neonConfig } from "@neondatabase/serverless";
 
-import { createPostgresTestDatabase } from "./sandbox/postgres-test";
+import { beforeMigration } from "./sandbox/migration-fixture.js";
 import { createDb } from "../server/db/client";
-import { migrationManifest } from "./db-preflight";
 import { applyIngestionMigration, inspectIngestionMigration } from "./migrate-ingestion";
 
-let fixture: Awaited<ReturnType<typeof createPostgresTestDatabase>>;
+let fixture: Awaited<ReturnType<typeof beforeMigration>>;
 beforeAll(async () => {
-  fixture = await createPostgresTestDatabase();
-  await fixture.pool.query(
-    "DROP INDEX merchant_aliases_search_idx; DROP INDEX record_merchant_correction_search_idx; DROP FUNCTION wallet_normalize_merchant(text); DROP FUNCTION wallet_assign_category_keys(boolean); DROP TABLE merchant_category_rules,provider_state; CREATE SCHEMA drizzle; CREATE TABLE drizzle.__drizzle_migrations(id serial PRIMARY KEY,hash text NOT NULL,created_at bigint)",
-  );
-  for (const entry of (await migrationManifest()).filter((entry) => entry.tag < "0023"))
-    await fixture.pool.query(
-      "INSERT INTO drizzle.__drizzle_migrations(hash,created_at) VALUES($1,$2)",
-      [entry.legacyHashes[0] ?? entry.hash, entry.when],
-    );
+  fixture = await beforeMigration("0023_ingestion_policy_state");
   await fixture.pool.query(
     "INSERT INTO categories(name,color,icon) VALUES('Taxi','blue','bank'); INSERT INTO accounts(name,type,currency,initial_balance,color,icon) VALUES('Synthetic migration account','bank','UYU',123.45,'blue','bank')",
   );

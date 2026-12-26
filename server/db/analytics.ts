@@ -6,6 +6,7 @@ import {
   type AnalyticsResult,
 } from "../../shared/analytics-contract.js";
 import { effectivePositions } from "./cards/positions.js";
+import { spendingDay } from "./spending-date.js";
 import { exchangeRateSql } from "./fx.js";
 
 import type { Db } from "./input-types.js";
@@ -38,10 +39,9 @@ export async function getAnalyticsSummary(
    AND ${input.accountId ? sql`p.account_id=${input.accountId}::uuid` : sql`(prefs.include_hidden OR p.account_id IS NULL OR (a.deleted_at IS NULL AND a.is_visible))`}
    GROUP BY p.currency
  ), filtered AS (
-   SELECT r.* FROM ${input.spendingBasis === "purchase" ? sql`records` : sql`spending_records`} r CROSS JOIN prefs
+   SELECT r.*, ${spendingDay(input)} AS local_date FROM ${input.spendingBasis === "purchase" ? sql`records` : sql`spending_records`} r CROSS JOIN prefs
    WHERE r.deleted_at IS NULL AND r.payment_status<>'cancelled' AND ${accountFilter}
-     AND r.occurred_at>=(${input.from}::date::timestamp AT TIME ZONE ${input.timeZone})
-     AND r.occurred_at<((${input.to}::date+1)::timestamp AT TIME ZONE ${input.timeZone})
+     AND ${spendingDay(input)} BETWEEN ${input.from}::date AND ${input.to}::date
  ), valid AS (
    SELECT *,amount*exchange_rate_to_primary AS primary_amount FROM filtered
    WHERE exchange_rate_to_primary>0 AND exchange_rate_to_primary<>'NaN'::numeric
@@ -53,7 +53,7 @@ export async function getAnalyticsSummary(
      coalesce(sum(r.primary_amount) FILTER(WHERE r.type='income'),0) AS income,
      coalesce(sum(r.primary_amount) FILTER(WHERE r.type='expense'),0) AS expenses
    FROM generate_series(date_trunc('month',${input.from}::date::timestamp),date_trunc('month',${input.to}::date::timestamp),interval '1 month') m(month)
-   LEFT JOIN valid r ON to_char(r.occurred_at AT TIME ZONE ${input.timeZone},'YYYY-MM')=to_char(m.month,'YYYY-MM') GROUP BY m.month
+   LEFT JOIN valid r ON to_char(r.local_date,'YYYY-MM')=to_char(m.month,'YYYY-MM') GROUP BY m.month
  ), category_totals AS (
    SELECT c.id,c.name,c.color,c.icon,c.parent_id,
      coalesce(sum(r.primary_amount) FILTER(WHERE r.type='income'),0) AS income,

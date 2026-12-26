@@ -1,4 +1,6 @@
 import { readFile } from "node:fs/promises";
+
+import { z } from "zod";
 import { generateDrizzleJson, generateMigration, type DrizzleSnapshotJSON } from "drizzle-kit/api";
 
 import * as schema from "../server/db/schema.js";
@@ -15,9 +17,16 @@ if (
 )
   throw Error("Invalid migration order");
 const tag = entries.at(-1)!.tag.split("_")[0]!;
-const snapshot = JSON.parse(
-  await readFile(new URL(tag + "_snapshot.json", meta), "utf8"),
-) as DrizzleSnapshotJSON;
-const changes = await generateMigration(snapshot, generateDrizzleJson(schema, snapshot.id));
+const snapshot = z
+  .looseObject({
+    id: z.uuid(),
+    dialect: z.literal("postgresql"),
+    tables: z.record(z.string(), z.unknown()),
+  })
+  .parse(JSON.parse(await readFile(new URL(tag + "_snapshot.json", meta), "utf8")));
+const changes = await generateMigration(
+  snapshot as DrizzleSnapshotJSON,
+  generateDrizzleJson(schema, snapshot.id),
+);
 if (changes.length) throw Error("Drizzle snapshot differs from the schema: " + changes.join("\n"));
 console.log("Drizzle snapshot " + tag + " matches the schema.");

@@ -95,3 +95,22 @@ END $$;
 --> statement-breakpoint
 CREATE TRIGGER wallet_validate_record_amount BEFORE INSERT OR UPDATE ON records
  FOR EACH ROW EXECUTE FUNCTION wallet_record_amount_guard();
+--> statement-breakpoint
+-- Existing statements were closed on UTC terms. Future rows persist the issuer rule
+-- independently from the currently editable card settings.
+ALTER TABLE credit_card_statements ADD COLUMN billing_time_zone text DEFAULT 'UTC' NOT NULL;
+--> statement-breakpoint
+ALTER TABLE credit_card_statements ADD CONSTRAINT statement_billing_time_zone_check
+ CHECK (billing_time_zone IN ('UTC','America/Montevideo'));
+--> statement-breakpoint
+-- Purchases still follow the viewer's calendar. A projected installment belongs
+-- to the issuer's closing day regardless of the viewer's time zone.
+CREATE OR REPLACE VIEW spending_records AS
+ SELECT r.*,NULL::date AS statement_day FROM records r WHERE NOT EXISTS (
+ SELECT 1 FROM credit_card_records p WHERE p.wallet_record_id=r.id AND p.deleted_at IS NULL AND p.installment IS NOT NULL)
+ UNION ALL
+ SELECT projected.*,((part.installment->>'close')::timestamptz AT TIME ZONE coalesce(part.installment->>'billingTimeZone','UTC'))::date AS statement_day
+ FROM credit_card_records part JOIN credit_card_records root ON root.id=(part.installment->>'root')::uuid
+ JOIN records r ON r.id=root.wallet_record_id
+ CROSS JOIN LATERAL jsonb_populate_record(r,jsonb_build_object('amount',part.amount,'account_amount',part.account_amount,'occurred_at',part.installment->>'close')) projected
+ WHERE part.deleted_at IS NULL AND root.deleted_at IS NULL AND part.installment IS NOT NULL;

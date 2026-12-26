@@ -8,6 +8,7 @@ import { batchAssert } from "../batch.js";
 import { mapGoal, toDate, toNumeric } from "../mappers.js";
 import { isPgError } from "../pg-error.js";
 import { budgets, goals, goalTags } from "../schema.js";
+import { goalHistoryWrites } from "./history.js";
 import { goalReservationLockQueries } from "./ledger.js";
 
 import type { Db, NewGoal } from "../input-types.js";
@@ -113,6 +114,21 @@ export async function updateGoal(db: Db, id: string, input: GoalPatch) {
         : (input.autoReservationAccountId ?? mapped.autoReservationAccountId),
   });
   await assertNoAutoCaptureOverlap(db, merged, id);
+  const history =
+    input.confirmedHistory &&
+    merged.status === "active" &&
+    merged.autoCaptureEnabled &&
+    merged.autoCaptureStart &&
+    merged.autoCaptureEnd
+      ? goalHistoryWrites(
+          db,
+          id,
+          { from: merged.autoCaptureStart, to: merged.autoCaptureEnd },
+          input.confirmedHistory,
+        )
+      : undefined;
+  if (input.confirmedHistory && !history)
+    throw validationError("Start automatic capture before linking past expenses");
   // Persist only the requested fields: a note edit prepared before a concurrent
   // close must not restore the old active status or automatic capture setting.
   const values = {
@@ -166,10 +182,15 @@ export async function updateGoal(db: Db, id: string, input: GoalPatch) {
   )`,
     "goal_configuration_valid",
   );
-  const queries = [
+  const guards = [
+    ...(history ? [history.lock] : []),
     ...goalReservationLockQueries(db, [id]),
     configurationGuard,
+  ];
+  const queries = [
+    ...guards,
     update,
+    ...(history ? [history.attach] : []),
     ...(input.status === "completed"
       ? [
           db.execute(sql`insert into goal_reservation_movements (goal_id, account_id, type, amount, currency, note)
@@ -188,10 +209,14 @@ export async function updateGoal(db: Db, id: string, input: GoalPatch) {
     results = await db.batch(queries as unknown as Parameters<Db["batch"]>[0]);
   } catch (error) {
     if (isPgError(error, "22012"))
-      throw conflictError("Goal settings changed concurrently; reload and try again");
+      throw conflictError(
+        history
+          ? "The goal or matching expenses changed. Review the selection and save again."
+          : "Goal settings changed concurrently; reload and try again",
+      );
     throw error;
   }
-  const row = (results[2] as Array<typeof goals.$inferSelect>)[0];
+  const row = (results[guards.length] as Array<typeof goals.$inferSelect>)[0];
   return row ? mapGoal(row, tagIds) : null;
 }
 

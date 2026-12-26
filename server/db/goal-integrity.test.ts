@@ -12,6 +12,7 @@ import { importSnapshot } from "../../scripts/sandbox/snapshot.js";
 import { calculateAccountBalances } from "../../shared/balances.js";
 import { calculateGoalProgress } from "../../shared/goals.js";
 import { recordSchema } from "../../shared/schemas.js";
+import { previewGoalHistory } from "./goals/history.js";
 import { restoreArchive } from "./archives.js";
 import { createDb } from "./client.js";
 import {
@@ -485,4 +486,68 @@ test("the ingestion helper applies automatic capture and reserve consumption in 
     assignmentSource: "date_rule",
   });
   expect(dataset.goalReservations[0]!.amount).toBe(60);
+});
+
+test("a single goal update links only the previewed expenses and keeps unrelated goals and reserves intact", async () => {
+  const db = createDb();
+  const otherGoal = randomUUID();
+  await pg.query(
+    "INSERT INTO goals(id,name,target_amount,currency,color,icon) SELECT $1,'Other goal',target_amount,currency,color,icon FROM goals WHERE id=$2",
+    [otherGoal, goalId],
+  );
+  await reserve();
+  const expense = await createRecord(db, input({ goalIds: [otherGoal] }));
+  const review = await createRecord(db, input({ goalIds: [], paymentStatus: "needs_review" }));
+  const linked = await createRecord(
+    db,
+    input({
+      goalIds: [goalId],
+      goalAssociations: [
+        { goalId, assignmentSource: "manual", useReserved: false, reserveIncome: true },
+      ],
+    }),
+  );
+  await createRecord(db, input({ goalIds: [], type: "income" }));
+  await createRecord(db, input({ goalIds: [], paymentStatus: "cancelled" }));
+  await createRecord(db, input({ goalIds: [], occurredAt: "2026-06-20T23:59:00Z" }));
+  const range = { from: "2026-06-21", to: "2026-06-21" };
+  const rule = { autoCaptureEnabled: true, autoCaptureStart: range.from, autoCaptureEnd: range.to };
+  const history = await previewGoalHistory(db, goalId, range);
+  expect(history?.count).toBe(2);
+  expect((await getWalletDataset(db)).records.find((r) => r.id === expense.id)?.goalIds).toEqual([
+    otherGoal,
+  ]);
+  await updateGoal(db, goalId, { ...rule, confirmedHistory: history! });
+  const data = await getWalletDataset(db);
+  const rows = (id: string) => data.records.find((r) => r.id === id)?.goalAssociations;
+  expect(rows(expense.id)).toHaveLength(2);
+  expect(rows(expense.id)).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ goalId: otherGoal, assignmentSource: "manual", useReserved: true }),
+      expect.objectContaining({ goalId, assignmentSource: "date_rule", useReserved: false }),
+    ]),
+  );
+  expect(rows(review.id)).toMatchObject([
+    { goalId, assignmentSource: "date_rule", useReserved: false },
+  ]);
+  expect(rows(linked.id)).toMatchObject([{ goalId, assignmentSource: "manual" }]);
+  expect(data.goalReservations).toHaveLength(1);
+  expect((await previewGoalHistory(db, goalId, range))?.count).toBe(0);
+});
+test("a stale goal preview rolls back configuration even when the candidate count stayed the same", async () => {
+  const db = createDb();
+  const expense = await createRecord(db, input({ goalIds: [] }));
+  const range = { from: "2026-06-21", to: "2026-06-22" };
+  const history = await previewGoalHistory(db, goalId, range);
+  await updateRecord(db, expense.id, { note: "changed after preview" });
+  expect((await previewGoalHistory(db, goalId, range))?.count).toBe(1);
+  const rule = { autoCaptureEnabled: true, autoCaptureStart: range.from, autoCaptureEnd: range.to };
+  await expect(
+    updateGoal(db, goalId, { ...rule, name: "Should roll back", confirmedHistory: history! }),
+  ).rejects.toMatchObject({ status: 409 });
+  const data = await getWalletDataset(db);
+  expect(data.goals[0]).toMatchObject({ name: "Goal", autoCaptureEnabled: false });
+  expect(data.records[0]?.goalIds ?? []).toEqual([]);
+  await updateGoal(db, goalId, rule);
+  expect((await getWalletDataset(db)).records[0]?.goalIds ?? []).toEqual([]);
 });

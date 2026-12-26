@@ -85,13 +85,13 @@ export function cardStatementSyncQueries(db: Db, creditCardId: string, now = new
     SELECT *,CASE WHEN fixed_close IS NULL AND occurred_local > ${monthEnd(sql`month_start`, sql`closing_day`)}
       THEN month_start+interval '1 month' ELSE month_start END AS closing_month FROM base
   ), cycles AS (
-    SELECT id,credit_card_id,(${previousEnd}+interval '1 millisecond') AT TIME ZONE zone AS cycle_start,
+    SELECT id,credit_card_id,zone,(${previousEnd}+interval '1 millisecond') AT TIME ZONE zone AS cycle_start,
       coalesce(fixed_close,${cycleEnd} AT TIME ZONE zone) AS cycle_end,coalesce(fixed_due,${due} AT TIME ZONE zone) AS due_at FROM closing
   ), closed AS (SELECT * FROM cycles WHERE cycle_end <= ${now.toISOString()}::timestamptz)`;
   return [
     db.execute(sql`${candidates}
-      INSERT INTO credit_card_statements(credit_card_id,cycle_start,cycle_end,due_at,closed_at)
-      SELECT DISTINCT credit_card_id,cycle_start,cycle_end,due_at,cycle_end FROM closed ON CONFLICT DO NOTHING`),
+      INSERT INTO credit_card_statements(credit_card_id,cycle_start,cycle_end,due_at,closed_at,billing_time_zone)
+      SELECT DISTINCT credit_card_id,cycle_start,cycle_end,due_at,cycle_end,zone FROM closed ON CONFLICT DO NOTHING`),
     db.execute(sql`${candidates}
       UPDATE credit_card_records r SET statement_id=s.id FROM closed c
       JOIN credit_card_statements s ON s.credit_card_id=c.credit_card_id AND s.cycle_start=c.cycle_start AND s.cycle_end=c.cycle_end AND s.due_at=c.due_at

@@ -65,7 +65,15 @@ export const goalReservationReleaseSchema = z.object({
   note: z.string().optional(),
 });
 
+export const goalHistoryRange = z
+  .object({ from: calendarDateSchema, to: calendarDateSchema })
+  .refine(({ from, to }) => from <= to, { message: "Invalid expense date range" });
+export const goalHistoryPreview = z.object({
+  count: z.number().int().nonnegative(),
+  fingerprint: z.string().regex(/^[0-9a-f]{64}$/),
+});
 export const goalPatchSchema = nonEmptyPatch({
+  confirmedHistory: goalHistoryPreview.extend({ count: z.number().int().positive() }).optional(),
   name: z.string().min(1).optional(),
   targetAmount: positiveMoneySchema.optional(),
   currency: currencySchema.optional(),

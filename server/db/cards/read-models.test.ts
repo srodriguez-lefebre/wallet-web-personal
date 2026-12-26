@@ -333,6 +333,7 @@ test("closing dates use issuer wall time and cannot drift after issuer changes",
   });
   for (const part of rows)
     expect(ledger.creditCardStatements.find((s) => s.id === part.statementId)).toMatchObject({
+      billingTimeZone: "America/Montevideo",
       cycleEnd: part.installment!.close,
       dueAt: part.installment!.due,
     });
@@ -451,4 +452,58 @@ test("upcoming totals, unassigned credit and oldest unpaid statement agree after
     status: "ok",
     dueDate: "2024-06-05",
   });
+});
+
+test("an issuer month-end stays in that month in every report and matching drill-down across viewer zones", async () => {
+  const db = createDb(),
+    cardId = randomUUID(),
+    id = randomUUID(),
+    wallet = randomUUID();
+  await fixture.pool.query(
+    "INSERT INTO credit_cards(id,name,issuer,last_four,credit_limit,limit_currency,closing_day,due_day,billing_time_zone,color,icon) VALUES ($1,'Month end','Demo','6638',200,'UYU',31,5,'America/Montevideo','blue','card')",
+    [cardId],
+  );
+  await fixture.pool.query(
+    "INSERT INTO records(id,type,amount,currency,credit_card_id,category_id,payment_type,payment_status,exchange_rate_to_primary,occurred_at) VALUES($1,'expense',100,'UYU',$2,$3,'credit','cleared',1,'2032-03-01T01:30:00Z')",
+    [wallet, cardId, child],
+  );
+  await fixture.pool.query(
+    "INSERT INTO credit_card_records(id,credit_card_id,wallet_record_id,category_id,kind,amount,currency,amount_in_limit_currency,exchange_rate_to_limit_currency,occurred_at) VALUES($1,$2,$3,$4,'purchase',100,'UYU',100,1,'2032-03-01T01:30:00Z')",
+    [id, cardId, wallet, child],
+  );
+  await schedulePurchase(db, cardId, id, { total: 100, count: 2, deferred: false });
+  await updateCreditCard(db, cardId, { billingTimeZone: "UTC" });
+  const asOf = new Date("2032-04-10T18:00:00Z");
+  const batch = cardStatementSyncQueries(db, cardId, asOf);
+  await db.batch([batch[0]!, ...batch.slice(1)]);
+  const ledger = await getCardLedger(db, cardId);
+  expect(ledger.creditCardStatements).toHaveLength(2);
+  expect(ledger.creditCardStatements.every((s) => s.billingTimeZone === "America/Montevideo")).toBe(
+    true,
+  );
+  for (const timeZone of ["UTC", "Europe/Paris", "America/Montevideo"]) {
+    const query = {
+      timeZone,
+      from: "2032-02-01",
+      to: "2032-02-29",
+      spendingBasis: "statement" as const,
+    };
+    expect((await getAnalyticsSummary(db, query, asOf)).expenses).toBe(50);
+    const detail = await listRecords(db, query);
+    expect(detail.items).toHaveLength(1);
+    expect(detail.items[0]).toMatchObject({
+      id: wallet,
+      billedInstallments: [{ number: 1, amount: 50 }],
+    });
+    const agenda = await getCardStatementAgenda(db, { timeZone }, asOf);
+    expect(agenda.find((item) => item.card.id === cardId)?.statement).toMatchObject({
+      billingTimeZone: "America/Montevideo",
+      cycleEnd: "2032-03-01T02:59:59.999Z",
+    });
+  }
+  const purchase = { from: "2032-02-01", to: "2032-02-29", spendingBasis: "purchase" as const };
+  expect((await getAnalyticsSummary(db, { ...purchase, timeZone: "UTC" }, asOf)).expenses).toBe(0);
+  expect(
+    (await getAnalyticsSummary(db, { ...purchase, timeZone: "America/Montevideo" }, asOf)).expenses,
+  ).toBe(100);
 });

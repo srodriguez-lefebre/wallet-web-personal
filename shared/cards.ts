@@ -299,7 +299,13 @@ export function calculateCreditCardSummary(
       const s = part.statementId ? statements.get(part.statementId) : undefined;
       const due = s?.dueAt ?? part.installment?.due;
       return due
-        ? [{ date: parseISO(due), id: s?.id, zone: part.installment?.billingTimeZone }]
+        ? [
+            {
+              date: parseISO(due),
+              id: s?.id,
+              zone: s?.billingTimeZone ?? part.installment?.billingTimeZone ?? "UTC",
+            },
+          ]
         : [];
     })
     .sort((a, b) => a.date.getTime() - b.date.getTime() || (a.id ?? "").localeCompare(b.id ?? ""));

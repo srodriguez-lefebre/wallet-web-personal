@@ -1,29 +1,14 @@
-import { readFile } from "node:fs/promises";
-
 import { expect, test } from "vitest";
 
 import { createDb } from "../server/db/client.js";
-import { createPostgresTestDatabase } from "./sandbox/postgres-test.js";
+import { beforeMigration } from "./sandbox/migration-fixture.js";
 import { applyIntegrityMigration } from "./migrate-integrity.js";
-import { inspectMigrationState, migrationManifest } from "./db-preflight.js";
+import { inspectMigrationState } from "./db-preflight.js";
 
 test("0028 rolls back as a unit and enforces new links without rewriting old orphans", async () => {
-  const fixture = await createPostgresTestDatabase({ empty: true });
+  const fixture = await beforeMigration("0028_wallet_integrity");
   const { pool } = fixture;
   try {
-    const manifest = await migrationManifest();
-    await pool.query(
-      "CREATE SCHEMA drizzle; CREATE TABLE drizzle.__drizzle_migrations (id serial primary key,hash text NOT NULL, created_at bigint)",
-    );
-    for (const entry of manifest.filter((e) => e.tag < "0028")) {
-      await pool.query(
-        await readFile(new URL(`../drizzle/migrations/${entry.tag}.sql`, import.meta.url), "utf8"),
-      );
-      await pool.query("INSERT INTO drizzle.__drizzle_migrations(hash,created_at) VALUES($1,$2)", [
-        entry.legacyHashes[0] ?? entry.hash,
-        entry.when,
-      ]);
-    }
     const orphan =
       "INSERT INTO records(type,amount,currency,payment_type,payment_status,exchange_rate_to_primary,occurred_at,debt_id) VALUES('expense',12,'UYU','debit','needs_review',1,'2026-01-01',gen_random_uuid())";
     await pool.query(orphan);

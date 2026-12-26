@@ -44,6 +44,8 @@ export {
   goalReservationSchema,
   goalReservationReleaseSchema,
   goalPatchSchema,
+  goalHistoryPreview,
+  goalHistoryRange,
   type GoalPatch,
   reservationMovementResponseSchema,
   goalResponseSchema,

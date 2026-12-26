@@ -72,7 +72,7 @@ export async function getCreditCardSummaries(
  ), ${cardPositions}, due_parts AS (
    SELECT p.credit_card_id,p.statement_id,p.currency,p.remaining,
      coalesce(s.due_at,(p.installment->>'due')::timestamptz) AS due_at,
-     p.installment->>'billingTimeZone' AS zone
+     coalesce(s.billing_time_zone,p.installment->>'billingTimeZone','UTC') AS zone
    FROM card_positions p JOIN calendar c ON c.card=p.credit_card_id
    LEFT JOIN credit_card_statements s ON s.id=p.statement_id AND s.credit_card_id=p.credit_card_id
    WHERE p.remaining_limit>0 AND CASE WHEN s.id IS NOT NULL THEN s.closed_at<=${instant}::timestamptz

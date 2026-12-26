@@ -329,6 +329,9 @@ export const creditCardStatements = pgTable(
     creditCardId: uuid("credit_card_id")
       .notNull()
       .references(() => creditCards.id),
+    billingTimeZone: text("billing_time_zone", { enum: ["UTC", "America/Montevideo"] })
+      .notNull()
+      .default("UTC"),
     cycleStart: timestamp("cycle_start", { withTimezone: true }).notNull(),
     cycleEnd: timestamp("cycle_end", { withTimezone: true }).notNull(),
     dueAt: timestamp("due_at", { withTimezone: true }).notNull(),

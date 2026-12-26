@@ -1129,6 +1129,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "billing_time_zone": {
+          "name": "billing_time_zone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'UTC'"
+        },
         "cycle_start": {
           "name": "cycle_start",
           "type": "timestamp with time zone",

@@ -259,6 +259,7 @@ export const walletBackupSchema = walletDatasetSchema
             (!!part.statementId &&
               (!statement ||
                 statement.creditCardId !== part.creditCardId ||
+                (statement.billingTimeZone ?? "UTC") !== (item.billingTimeZone ?? "UTC") ||
                 !same(statement.cycleEnd, item.close) ||
                 !same(statement.dueAt, item.due)))
           );

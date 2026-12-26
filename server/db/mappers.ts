@@ -261,6 +261,7 @@ export function mapCreditCardStatement(
   return {
     id: row.id,
     creditCardId: row.creditCardId,
+    billingTimeZone: row.billingTimeZone,
     cycleStart: asRequiredIso(row.cycleStart),
     cycleEnd: asRequiredIso(row.cycleEnd),
     dueAt: asRequiredIso(row.dueAt),

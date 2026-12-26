@@ -68,6 +68,8 @@ import {
   debtPaymentSchema,
   debtSchema,
   goalPatchSchema,
+  goalHistoryPreview,
+  goalHistoryRange,
   goalReservationReleaseSchema,
   goalReservationSchema,
   goalResponseSchema,
@@ -186,6 +188,7 @@ const specialResponses = {
   "wallet.restore": walletDatasetSchema,
   "wallet.backup": walletBackupSchema,
   "wallet.exportPart": backupPart,
+  "goals.historyPreview": goalHistoryPreview,
   "archives.list": archivePage,
   "archives.restore": restoreResult,
   "wallet.uploadPart": uploadReceipt,
@@ -987,7 +990,7 @@ export const apiOperations = [
     params: cardPaymentParams,
     successStatus: 200,
     errors: [400, 401, 404, 500],
-    summary: "Delete a credit-card payment",
+    summary: "Void a credit-card payment and preserve its receipt and allocations",
   }),
   op({
     operationId: "cardStatements.list",
@@ -1055,7 +1058,7 @@ export const apiOperations = [
     params: idParams,
     successStatus: 200,
     errors: [400, 401, 404, 500],
-    summary: "Delete a debt",
+    summary: "Archive a debt without unlinking payments",
   }),
   op({
     operationId: "debts.pay",
@@ -1122,7 +1125,7 @@ export const apiOperations = [
     params: idParams,
     successStatus: 200,
     errors: [400, 401, 404, 500],
-    summary: "Delete a recurring-debt rule",
+    summary: "Archive a recurring-debt rule",
   }),
   op({
     operationId: "tags.list",
@@ -1166,7 +1169,7 @@ export const apiOperations = [
     params: idParams,
     successStatus: 200,
     errors: [400, 401, 404, 500],
-    summary: "Delete a tag and detach its references",
+    summary: "Archive a tag and retain historical references",
   }),
   op({
     operationId: "goals.list",
@@ -1190,6 +1193,18 @@ export const apiOperations = [
     summary: "Create a goal atomically with its tags",
   }),
   op({
+    operationId: "goals.historyPreview",
+    method: "GET",
+    path: "/api/goals/{id}/history-preview",
+    auth: "session",
+    stability: "stable",
+    params: idParams,
+    query: goalHistoryRange,
+    successStatus: 200,
+    errors: [400, 401, 404, 500],
+    summary: "Count previously unlinked expenses and identify this specific selection",
+  }),
+  op({
     operationId: "goals.patch",
     method: "PATCH",
     path: "/api/goals/{id}",
@@ -1199,7 +1214,7 @@ export const apiOperations = [
     body: goalPatchSchema,
     successStatus: 200,
     errors: [400, 401, 404, 409, 500],
-    summary: "Update a goal",
+    summary: "Update a goal and optionally associate confirmed historical expenses atomically",
   }),
   op({
     operationId: "goals.delete",
@@ -1297,7 +1312,7 @@ export const apiOperations = [
     params: idParams,
     successStatus: 200,
     errors: [400, 401, 404, 500],
-    summary: "Delete a budget",
+    summary: "Archive a budget",
   }),
   op({
     operationId: "investments.list",
@@ -1341,7 +1356,7 @@ export const apiOperations = [
     params: idParams,
     successStatus: 200,
     errors: [400, 401, 404, 500],
-    summary: "Delete an investment",
+    summary: "Archive an investment",
   }),
   op({
     operationId: "installmentPlans.list",
@@ -1385,7 +1400,7 @@ export const apiOperations = [
     params: idParams,
     successStatus: 200,
     errors: [400, 401, 404, 500],
-    summary: "Delete an installment plan",
+    summary: "Archive a manual installment plan",
   }),
 ] as const satisfies readonly ApiOperation[];
 

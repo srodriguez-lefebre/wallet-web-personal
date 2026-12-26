@@ -14,6 +14,7 @@ import {
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
+import { spendingDay } from "../spending-date.js";
 import { effectivePositions } from "../cards/positions.js";
 import { categoryMatchesKind } from "../../../shared/categories.js";
 import { isReviewCategory } from "../../../shared/record-review.js";
@@ -163,9 +164,9 @@ export async function listRecords(
     clauses.push(
       sql`strpos(${lowercaseSql(sql`coalesce(${records.note},'')`)}, ${filters.note.trim().toLowerCase()}) > 0`,
     );
-  const withinPeriod = (date: ReturnType<typeof sql>) => sql`true
-     ${filters.from ? sql`AND ${date}>=(${filters.from}::date::timestamp AT TIME ZONE ${filters.timeZone ?? "UTC"})` : sql``}
-     ${filters.to ? sql`AND ${date}<((${filters.to}::date+1)::timestamp AT TIME ZONE ${filters.timeZone ?? "UTC"})` : sql``}`;
+  const withinPeriod = (day: ReturnType<typeof sql>) => sql`true
+    ${filters.from ? sql`AND ${day}>=${filters.from}::date` : sql``}
+    ${filters.to ? sql`AND ${day}<=${filters.to}::date` : sql``}`;
   if (filters.installmentsOnly)
     clauses.push(
       sql`EXISTS(SELECT 1 FROM credit_card_records p WHERE p.wallet_record_id=${records.id} AND p.deleted_at IS NULL AND p.installment IS NOT NULL)`,
@@ -180,7 +181,7 @@ export async function listRecords(
   // Paginate original purchases once, even if several closes fall in the selected range.
   if (filters.spendingBasis === "statement") {
     clauses.push(
-      sql`${records.id} IN (SELECT v.id FROM spending_records v WHERE v.deleted_at IS NULL AND ${withinPeriod(sql`v.occurred_at`)})`,
+      sql`${records.id} IN (SELECT r.id FROM spending_records r WHERE r.deleted_at IS NULL AND ${withinPeriod(spendingDay({ timeZone: filters.timeZone ?? "UTC" }))})`,
     );
   } else {
     if (filters.from)
@@ -263,7 +264,7 @@ export async function listRecords(
      ${
        filters.spendingBasis === "statement"
          ? sql`(SELECT jsonb_agg(jsonb_build_object('number',(m.installment->>'number')::int,'amount',m.amount,'close',m.installment->>'close') ORDER BY (m.installment->>'number')::int)
-         FROM credit_card_records m WHERE m.deleted_at IS NULL AND m.installment->>'root'=l.id::text AND ${withinPeriod(sql`(m.installment->>'close')::timestamptz`)})`
+         FROM credit_card_records m WHERE m.deleted_at IS NULL AND m.installment->>'root'=l.id::text AND ${withinPeriod(sql`((m.installment->>'close')::timestamptz AT TIME ZONE coalesce(m.installment->>'billingTimeZone','UTC'))::date`)})`
          : sql`NULL`
      } AS billed FROM linked l LEFT JOIN progress p ON p.root=l.id::text`,
           )

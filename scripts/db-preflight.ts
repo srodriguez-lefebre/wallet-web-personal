@@ -126,7 +126,7 @@ export async function inspectMigrationState(db: DbClient) {
     db.execute(sql`SELECT
       (SELECT pg_get_indexdef(indexrelid) FROM pg_index WHERE indexrelid=to_regclass('public.credit_card_statements_card_cycle_idx') AND indisunique AND indisvalid) AS cycle_index,
       (SELECT count(*)::int FROM pg_constraint WHERE connamespace='public'::regnamespace AND conname IN
-        ('records_debt_id_debts_id_fk','card_billing_time_zone_check','legacy_debt_exclusive','transfer_parts_bounds')) AS constraints,
+        ('records_debt_id_debts_id_fk','card_billing_time_zone_check','statement_billing_time_zone_check','legacy_debt_exclusive','transfer_parts_bounds')) AS constraints,
       EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='records'::regclass AND confrelid='debts'::regclass
         AND conname='records_debt_id_debts_id_fk' AND contype='f' AND pg_get_constraintdef(oid) LIKE 'FOREIGN KEY (debt_id) REFERENCES debts(id)%') AS debt_fk,
       (SELECT count(*)::int FROM pg_trigger WHERE (tgrelid,tgname) IN (
@@ -283,6 +283,8 @@ export async function inspectMigrationState(db: DbClient) {
     "credit_card_records.cycle_rule": "jsonb",
     "debts.adjustments": "jsonb",
     "credit_cards.billing_time_zone": "text",
+    "credit_card_statements.billing_time_zone": "text",
+    "spending_records.statement_day": "date",
     "settings.local_classification_only": "boolean",
     "wallet_transfer_parts.transfer_id": "uuid",
     "wallet_transfer_parts.part": "integer",
@@ -298,14 +300,16 @@ export async function inspectMigrationState(db: DbClient) {
       return (
         row?.data_type === type &&
         row.is_nullable ===
-          (key === "records.legacy_debt_id" || key === "credit_card_records.cycle_rule"
+          (key === "spending_records.statement_day" ||
+          key === "records.legacy_debt_id" ||
+          key === "credit_card_records.cycle_rule"
             ? "YES"
             : "NO")
       );
     }) &&
     integrity?.debt_fk === true &&
     String(integrity.cycle_index).endsWith("(credit_card_id, cycle_start, cycle_end, due_at)") &&
-    integrity.constraints === 4 &&
+    integrity.constraints === 5 &&
     integrity.guards === 3 &&
     integrity.indexes === 2;
   const baseReady =

@@ -2064,7 +2064,7 @@ paths:
           description: Error 500
       security:
         - sessionBearer: []
-      summary: Delete a budget
+      summary: Archive a budget
       tags:
         - budgets
       x-stability: stable
@@ -2633,6 +2633,11 @@ paths:
                         statement:
                           additionalProperties: false
                           properties:
+                            billingTimeZone:
+                              enum:
+                                - UTC
+                                - America/Montevideo
+                              type: string
                             closedAt:
                               anyOf:
                                 - format: date-time
@@ -3660,6 +3665,11 @@ paths:
                             statement:
                               additionalProperties: false
                               properties:
+                                billingTimeZone:
+                                  enum:
+                                    - UTC
+                                    - America/Montevideo
+                                  type: string
                                 closedAt:
                                   anyOf:
                                     - format: date-time
@@ -4129,6 +4139,11 @@ paths:
                         items:
                           additionalProperties: false
                           properties:
+                            billingTimeZone:
+                              enum:
+                                - UTC
+                                - America/Montevideo
+                              type: string
                             closedAt:
                               anyOf:
                                 - format: date-time
@@ -4718,7 +4733,7 @@ paths:
           description: Error 500
       security:
         - sessionBearer: []
-      summary: Delete a credit-card payment
+      summary: Void a credit-card payment and preserve its receipt and allocations
       tags:
         - cardPayments
       x-stability: stable
@@ -6315,6 +6330,11 @@ paths:
                     items:
                       additionalProperties: false
                       properties:
+                        billingTimeZone:
+                          enum:
+                            - UTC
+                            - America/Montevideo
+                          type: string
                         closedAt:
                           anyOf:
                             - format: date-time
@@ -8274,7 +8294,7 @@ paths:
           description: Error 500
       security:
         - sessionBearer: []
-      summary: Delete a debt
+      summary: Archive a debt without unlinking payments
       tags:
         - debts
       x-stability: stable
@@ -9907,6 +9927,20 @@ paths:
                 color:
                   minLength: 1
                   type: string
+                confirmedHistory:
+                  additionalProperties: false
+                  properties:
+                    count:
+                      exclusiveMinimum: 0
+                      maximum: 9007199254740991
+                      type: integer
+                    fingerprint:
+                      pattern: ^[0-9a-f]{64}$
+                      type: string
+                  required:
+                    - count
+                    - fingerprint
+                  type: object
                 currency:
                   enum:
                     - UYU
@@ -10067,7 +10101,88 @@ paths:
           description: Error 500
       security:
         - sessionBearer: []
-      summary: Update a goal
+      summary: Update a goal and optionally associate confirmed historical expenses atomically
+      tags:
+        - goals
+      x-stability: stable
+  /api/goals/{id}/history-preview:
+    get:
+      operationId: goals.historyPreview
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+            type: string
+        - in: query
+          name: from
+          required: true
+          schema:
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            type: string
+        - in: query
+          name: to
+          required: true
+          schema:
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $schema: https://json-schema.org/draft/2020-12/schema
+                    additionalProperties: false
+                    properties:
+                      count:
+                        maximum: 9007199254740991
+                        minimum: 0
+                        type: integer
+                      fingerprint:
+                        pattern: ^[0-9a-f]{64}$
+                        type: string
+                    required:
+                      - count
+                      - fingerprint
+                    type: object
+                  error:
+                    type: "null"
+                required:
+                  - data
+                  - error
+                type: object
+          description: Success
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Error 400
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Error 401
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Error 404
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Error 500
+      security:
+        - sessionBearer: []
+      summary: Count previously unlinked expenses and identify this specific selection
       tags:
         - goals
       x-stability: stable
@@ -10706,7 +10821,7 @@ paths:
           description: Error 500
       security:
         - sessionBearer: []
-      summary: Delete an installment plan
+      summary: Archive a manual installment plan
       tags:
         - installmentPlans
       x-stability: stable
@@ -11194,7 +11309,7 @@ paths:
           description: Error 500
       security:
         - sessionBearer: []
-      summary: Delete an investment
+      summary: Archive an investment
       tags:
         - investments
       x-stability: stable
@@ -14176,7 +14291,7 @@ paths:
           description: Error 500
       security:
         - sessionBearer: []
-      summary: Delete a recurring-debt rule
+      summary: Archive a recurring-debt rule
       tags:
         - recurringDebts
       x-stability: stable
@@ -15102,7 +15217,7 @@ paths:
           description: Error 500
       security:
         - sessionBearer: []
-      summary: Delete a tag and detach its references
+      summary: Archive a tag and retain historical references
       tags:
         - tags
       x-stability: stable
@@ -15637,6 +15752,11 @@ paths:
                         items:
                           additionalProperties: false
                           properties:
+                            billingTimeZone:
+                              enum:
+                                - UTC
+                                - America/Montevideo
+                              type: string
                             closedAt:
                               anyOf:
                                 - format: date-time
@@ -17372,6 +17492,11 @@ paths:
                         items:
                           additionalProperties: false
                           properties:
+                            billingTimeZone:
+                              enum:
+                                - UTC
+                                - America/Montevideo
+                              type: string
                             closedAt:
                               anyOf:
                                 - format: date-time
@@ -19481,6 +19606,11 @@ paths:
                             items:
                               additionalProperties: false
                               properties:
+                                billingTimeZone:
+                                  enum:
+                                    - UTC
+                                    - America/Montevideo
+                                  type: string
                                 closedAt:
                                   anyOf:
                                     - format: date-time
@@ -24085,6 +24215,11 @@ paths:
                   items:
                     additionalProperties: false
                     properties:
+                      billingTimeZone:
+                        enum:
+                          - UTC
+                          - America/Montevideo
+                        type: string
                       closedAt:
                         anyOf:
                           - format: date-time
@@ -26140,6 +26275,11 @@ paths:
                         items:
                           additionalProperties: false
                           properties:
+                            billingTimeZone:
+                              enum:
+                                - UTC
+                                - America/Montevideo
+                              type: string
                             closedAt:
                               anyOf:
                                 - format: date-time
