@@ -119,6 +119,9 @@ export async function inspectMigrationState(db: DbClient) {
       count(*) FILTER(WHERE amount <> round(amount, 2))::int AS amounts_to_round,
       count(*) FILTER(WHERE round(amount, 2) <= 0 OR round(amount, 2) >= 1000000000000)::int AS invalid_amounts
       FROM record_templates`),
+    db.execute(sql`SELECT to_regclass('public.spending_records') IS NOT NULL AS projection,
+      EXISTS(SELECT 1 FROM pg_index WHERE indexrelid=to_regclass('public.card_installment_number') AND indisunique AND indisvalid) AS numbered,
+      EXISTS(SELECT 1 FROM pg_trigger WHERE tgname='protect_card_installment' AND tgrelid='credit_card_records'::regclass AND tgenabled IN ('O','A')) AS protected`),
   ]);
   const columnDetails = new Map(
     results[2].rows.map((row) => [`${String(row.table_name)}.${String(row.column_name)}`, row]),
@@ -255,7 +258,14 @@ export async function inspectMigrationState(db: DbClient) {
     missingIndexes.length === 0 &&
     invalidIndexes.length === 0 &&
     singletonConstraintReady;
+  const objects = results[9].rows[0];
+  const installmentSchemaReady =
+    columnDetails.get("credit_card_records.installment")?.data_type === "jsonb" &&
+    objects?.projection === true &&
+    objects.numbered === true &&
+    objects.protected === true;
   const complete =
+    installmentSchemaReady &&
     hasJournal &&
     !unknownHashes &&
     singletonReady &&
@@ -289,6 +299,7 @@ export async function inspectMigrationState(db: DbClient) {
     moneyPrecisionReadyToApply,
     moneyPrecisionSchemaReady,
     templateAmountsToRound,
+    installmentSchemaReady,
     baselineReadyToApply: ready,
     baselineAlreadyApplied: complete,
   };

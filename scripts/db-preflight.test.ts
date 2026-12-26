@@ -45,6 +45,7 @@ test("preflight stops for missing history or drift instead of inventing applied 
       [entry.hash, entry.when],
     );
   state = await inspectMigrationState(createDb());
+  expect(state.installmentSchemaReady).toBe(true);
   expect(state.baselineAlreadyApplied).toBe(true);
   await fixture.pool.query(
     "INSERT INTO drizzle.__drizzle_migrations(hash,created_at) VALUES('synthetic-drift',9999999999999)",
