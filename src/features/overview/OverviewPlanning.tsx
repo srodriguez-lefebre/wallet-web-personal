@@ -67,7 +67,7 @@ export function OverviewPlanning({
           <ChevronRight size={17} />
         </Link>
         <div className="divide-y">
-          {balances.map(({ account, freeBalance, totalBalance, reserved }) => (
+          {balances.map(({ account, freeBalance, totalBalance, reserved, projectedBalance }) => (
             <button
               key={account.id}
               className="flex w-full flex-wrap items-center justify-between gap-2 py-3 text-left text-sm hover:text-primary"
@@ -79,6 +79,9 @@ export function OverviewPlanning({
                 <span className="mt-0.5 block text-xs text-muted-foreground">
                   Total {formatMoney(totalBalance, account.currency)}
                   {reserved > 0 ? " · Reserved " + formatMoney(reserved, account.currency) : ""}
+                  {projectedBalance != null && projectedBalance !== freeBalance
+                    ? " · Projected " + formatMoney(projectedBalance, account.currency)
+                    : ""}
                 </span>
               </span>
               <span className="font-semibold tabular-nums">

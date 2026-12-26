@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/readme/dashboard.webp" width="920" alt="Inicio con saldo de hoy, gastos del mes, próximos vencimientos y movimientos recientes" />
+  <img src="assets/readme/dashboard.webp" width="920" alt="Inicio con cuatro indicadores, saldo de tres períodos y gastos por categoría" />
 </p>
 
 ---
@@ -77,6 +77,13 @@ procedimientos (sandbox con tu respaldo, importación de datos, migraciones deli
 secretos, Apps Script) está en [OPERATIONS.md](OPERATIONS.md).
 
 ## Qué tiene
+
+### Tu día en Overview
+
+Al entrar ves cuatro tarjetas con el disponible de hoy, los ingresos, los gastos y el flujo
+del período elegido. El saldo y el flujo pasan de verde a rojo cuando bajan de cero.
+Debajo podés comparar el saldo diario de tu cuenta principal con los dos períodos anteriores
+y tocar una categoría de gastos para ver sus movimientos.
 
 ### Movimientos con cola de revisión
 
@@ -196,8 +203,8 @@ de débito y transferencias se configuran en Apps Script. [Configuración de cor
 
 <table>
   <tr>
-    <td colspan="2"><img src="assets/readme/dashboard-dark.webp" alt="Inicio en modo oscuro" /></td>
-    <td><img src="assets/readme/mobile-dashboard.webp" alt="Inicio en un teléfono" /></td>
+    <td colspan="2"><img src="assets/readme/dashboard-dark.webp" alt="Saldo por día y gastos por categoría en modo oscuro" /></td>
+    <td><img src="assets/readme/mobile-dashboard.webp" alt="Tarjetas en dos filas y evolución del saldo en un teléfono" /></td>
     <td><img src="assets/readme/mobile-records.webp" alt="Movimientos y filtros rápidos en un teléfono" /></td>
   </tr>
 </table>

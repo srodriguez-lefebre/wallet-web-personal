@@ -71,17 +71,27 @@ export async function addQaPortfolio(pg: PGlite, bank: string, category: string)
       occurredAt: today(3),
     }),
   );
-  for (const [title, value, cat, day] of [
-    ["Monthly salary", 72000, work, 1],
-    ["Home essentials", 2675, home, 8],
-    ["Café del Prado", 320, category, 2],
-    ["Mercado del Parque", 1860, groceries, 1],
-    ["Lunch Club", 490, category, 4],
+  // Leave today's balance unchanged while making all three Overview lines distinct.
+  for (const [title, value, cat, occurredAt] of [
+    ["Monthly salary", 48000, work, at(-2, 1)],
+    ["Rent", 12000, home, at(-2, 5)],
+    ["Furniture", 15500, home, at(-2, 12)],
+    ["Market", 3500, groceries, at(-2, 23)],
+    ["Monthly salary", 38500, work, at(-1, 1)],
+    ["Market", 4000, groceries, at(-1, 4)],
+    ["Rent", 16000, home, at(-1, 7)],
+    ["Renovation", 33000, home, at(-1, 20)],
+    ["Market", 2500, groceries, at(-1, 26)],
+    ["Monthly salary", 72000, work, at(0, 1)],
+    ["Home essentials", 2675, home, today(8)],
+    ["Café del Prado", 320, category, today(2)],
+    ["Mercado del Parque", 1860, groceries, today(1)],
+    ["Lunch Club", 490, category, today(4)],
   ] as const) {
-    const income = title === "Monthly salary";
+    const income = cat === work;
     await pg.query(
       "INSERT INTO records(type,amount,currency,account_id,account_amount,category_id,counterparty_name,payment_type,payment_status,exchange_rate_to_primary,occurred_at) VALUES($1,$2,'UYU',$3,$2,$4,$5,'debit','cleared',1,$6)",
-      [income ? "income" : "expense", value, bank, cat, title, income ? at(0, 1) : today(day)],
+      [income ? "income" : "expense", value, bank, cat, title, occurredAt],
     );
   }
   // The app was closed when this cycle ended. The first Overview must see it

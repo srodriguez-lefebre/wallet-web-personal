@@ -79,6 +79,54 @@ test("pay before the deadline, void, and reactivate the same payment", async ({ 
   await expect(page.getByRole("button", { name: "Void", exact: true })).toHaveCount(1);
 });
 
+test("Overview shows four metrics and both charts before the activity lists", async ({
+  wallet: page,
+}) => {
+  const summary = page.getByRole("region", { name: "Balance and cash flow" });
+  const metrics = summary.getByRole("button");
+  const balance = page.getByRole("region", { name: "Primary account balance" });
+  const expenses = page.getByRole("region", { name: "Expenses by category" });
+  const lines = balance.locator(".recharts-line-curve");
+  const pie = expenses.locator(".recharts-pie-sector").first();
+  const period = page.locator("header select").first();
+  const selected = await period.inputValue();
+
+  await expect(metrics).toHaveText([/^Balance/i, /^Income/i, /^Expenses/i, /^Cash flow/i]);
+  await expect(lines).toHaveCount(3);
+  await expect(balance).toBeInViewport({ ratio: 0.95 });
+  await expect(expenses).toBeInViewport({ ratio: 0.95 });
+  await expect(pie).toBeVisible();
+  const rows = () =>
+    metrics.evaluateAll(
+      (buttons) =>
+        new Set(buttons.map((button) => Math.round(button.getBoundingClientRect().top))).size,
+    );
+  await expect.poll(rows).toBe(1);
+  // Exercise the chart tooltip before resizing. Its old position must not widen the page.
+  await balance.locator(".recharts-wrapper").hover({ position: { x: 400, y: 90 } });
+  await expect(balance.locator(".recharts-tooltip-wrapper")).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(rows).toBe(2);
+  await fits(page);
+  await expect(lines.first()).toBeInViewport();
+
+  await page.getByRole("button", { name: "Hide balances" }).click();
+  await expect(summary.locator("strong")).toHaveText(["••••", "••••", "••••", "••••"]);
+  await expect(balance).not.toBeVisible();
+  await expect(expenses).not.toBeVisible();
+  await page.getByRole("button", { name: "Show balances" }).click();
+  await expect(pie).toBeVisible();
+  await expenses.getByRole("button", { name: /Groceries/ }).click();
+  await ready(page, "Records");
+  await expect(page.getByText("Mercado del Parque", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Librería del Sur", { exact: true })).not.toBeVisible();
+  await page.getByRole("button", { name: /Back to report/ }).click();
+  await ready(page, "Overview");
+  await expect(period).toHaveValue(selected);
+  await expect(lines).toHaveCount(3);
+  await expect(pie).toBeVisible();
+});
+
 test("a statement drill-down returns to the originating period", async ({ wallet: page }) => {
   const period = page.locator("header select").first();
   const selected = await period.inputValue();

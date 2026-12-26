@@ -1,68 +1,56 @@
-import type { ReactNode } from "react";
+import type { LucideIcon } from "lucide-react";
 
-import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-
-interface MetricCardProps {
-  label: string;
-  value: string;
-  detail?: string;
-  icon?: ReactNode;
-  tone?: "default" | "success" | "danger" | "info";
-  onClick?: () => void;
-}
 
 const tones = {
   default: "text-foreground",
-  success: "text-emerald-600 dark:text-emerald-300",
+  success: "text-emerald-700 dark:text-emerald-300",
   danger: "text-red-600 dark:text-red-300",
-  info: "text-sky-600 dark:text-sky-300",
+};
+
+type MetricCardProps = {
+  label: string;
+  value: string;
+  detail: string;
+  icon: LucideIcon;
+  tone?: keyof typeof tones;
+  onClick: () => void;
 };
 
 export function MetricCard({
   label,
   value,
   detail,
-  icon,
+  icon: Icon,
   tone = "default",
   onClick,
 }: MetricCardProps) {
-  const content = (
-    <CardContent className="p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            {label}
-          </p>
-          <p className={cn("mt-2 text-2xl font-semibold", tones[tone])}>{value}</p>
-          {detail ? <p className="mt-1 text-xs text-muted-foreground">{detail}</p> : null}
-        </div>
-        {icon ? (
-          <div className="grid h-9 w-9 place-items-center rounded-md bg-secondary text-muted-foreground">
-            {icon}
-          </div>
-        ) : null}
-      </div>
-    </CardContent>
-  );
-
   return (
-    <Card
-      className={cn(
-        onClick &&
-          "cursor-pointer transition hover:-translate-y-0.5 hover:border-primary/45 hover:shadow-md",
-      )}
+    <button
+      type="button"
+      className="group flex min-w-0 flex-col rounded-2xl border bg-card p-3 text-left shadow-soft transition [container-type:inline-size] hover:border-primary/40 hover:shadow-md sm:p-4 xl:p-5"
       onClick={onClick}
-      role={onClick ? "button" : undefined}
-      tabIndex={onClick ? 0 : undefined}
-      onKeyDown={(event) => {
-        if (onClick && (event.key === "Enter" || event.key === " ")) {
-          event.preventDefault();
-          onClick();
-        }
-      }}
     >
-      {content}
-    </Card>
+      <span className="flex w-full items-center justify-between gap-1 text-[0.6875rem] font-semibold uppercase tracking-wider text-muted-foreground sm:text-xs">
+        {label}
+        <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-muted transition-colors group-hover:bg-primary/10 group-hover:text-primary sm:size-8 sm:rounded-xl">
+          <Icon className="size-4 sm:size-[18px]" aria-hidden />
+        </span>
+      </span>
+      <strong
+        className={cn(
+          "mt-1 max-w-full font-semibold leading-tight tracking-tight tabular-nums [overflow-wrap:anywhere]",
+          value.length > 12
+            ? "text-[clamp(0.9375rem,10cqi,1.5rem)]"
+            : "text-[clamp(1.0625rem,13cqi,1.75rem)]",
+          tones[tone],
+        )}
+      >
+        {value}
+      </strong>
+      <span className="mt-1.5 max-w-full text-xs leading-4 text-muted-foreground [overflow-wrap:anywhere] sm:text-[0.8125rem] sm:leading-5">
+        {detail}
+      </span>
+    </button>
   );
 }

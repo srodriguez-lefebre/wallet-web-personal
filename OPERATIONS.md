@@ -46,9 +46,14 @@ comportamiento desplegado.
 
 ## Mejoras de uso
 
-- Inicio: vista principal sin bloques de avisos. La campanita junto a agregar
-  reúne movimientos por revisar, deudas próximas/vencidas y estados de tarjeta
-  cerrados con saldo pendiente, incluidas tarjetas archivadas.
+- **Overview** muestra el disponible de la cuenta principal después de las reservas
+  y tres totales del período por cierre de estado de cuenta. Debajo se cargan las
+  gráficas de saldo y gastos por categoría al abrir la vista. El botón del ojo
+  oculta importes, gráficas y detalles hasta volver a mostrar los saldos o salir
+  de la vista. El bloqueo de sesión sigue siendo una acción aparte.
+- La campanita junto a agregar reúne movimientos por revisar, deudas próximas o
+  vencidas y estados de tarjeta cerrados con saldo pendiente, incluidas tarjetas
+  archivadas.
 - Cuentas: tarjetas de cuenta con sus importes disponibles y reservados;
   guardado de cambios con protección frente a doble clic y reintentos parciales.
 - Tarjetas: apertura del estado exacto desde las notificaciones y advertencias
@@ -287,7 +292,8 @@ Remove-Item Env:WALLET_TEST_DIST
 En Windows también se puede usar Chrome instalado en su ubicación habitual. Sin
 `WALLET_TEST_DIST` se usa Vite y se omiten solo los casos que miden archivos del build.
 CI comprueba la revisión y la huella del archivo principal y ejecuta los recorridos
-con Chromium. Incluyen edición en cuotas, pagos, archivo, regreso a un reporte,
+con Chromium. Incluyen la carga automática de las gráficas en Overview, el regreso
+a un reporte, la edición en cuotas, pagos y archivo,
 carga de respaldos, bloqueo entre pestañas, metas y avisos desconocidos. Las pruebas
 de accesibilidad usan axe en los dos temas y verifican también foco y anchos móviles.
 
