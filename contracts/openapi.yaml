@@ -3325,6 +3325,14 @@ paths:
             maximum: 10000000
             minimum: 0
             type: integer
+        - in: query
+          name: view
+          required: false
+          schema:
+            enum:
+              - full
+              - history
+            type: string
       responses:
         "200":
           content:

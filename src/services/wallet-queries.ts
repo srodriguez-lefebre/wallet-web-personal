@@ -142,7 +142,11 @@ export function cardActivityQueryOptions(client: WalletClient, id: string) {
     queryKey: ["card-ledger", id, "activity"] as const,
     initialPageParam: 0,
     queryFn: ({ pageParam, signal }) =>
-      client["cards.activity"]({ params: { id }, query: { offset: pageParam }, signal }),
+      client["cards.activity"]({
+        params: { id },
+        query: { offset: pageParam, view: pageParam > 0 ? "history" : "full" },
+        signal,
+      }),
     getNextPageParam: (page) => page.next,
   });
 }

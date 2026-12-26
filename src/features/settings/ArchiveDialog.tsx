@@ -131,7 +131,9 @@ export function ArchiveDialog({
           <p role="status" className="text-xs text-muted-foreground">
             {first.total === 0
               ? "No archived items here."
-              : items.length + " of " + first.total + " items"}
+              : items.length === first.total
+                ? first.total + (first.total === 1 ? " item" : " items")
+                : items.length + " of " + first.total + " items"}
           </p>
         )}
         <ul className="divide-y">

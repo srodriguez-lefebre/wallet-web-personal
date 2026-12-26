@@ -9,6 +9,7 @@ import { createWalletClient } from "./api-client";
 import { createWalletMutations, waitForWalletMutations } from "./mutations";
 import {
   createWalletQueryClient,
+  cardActivityQueryOptions,
   cardLedgerQueryOptions,
   ensureWalletBootstrap,
   recordsQueryOptions,
@@ -40,6 +41,34 @@ function observe(cache: ReturnType<typeof createWalletQueryClient>) {
   );
 }
 
+test("scrolling through card history loads statements and the forecast just once", async () => {
+  const pages: { offset: string | null; view: string | null }[] = [];
+  server.use(
+    http.get("http://test.local/api/cards/" + id + "/activity", ({ request }) => {
+      const params = new URL(request.url).searchParams;
+      const view = params.get("view");
+      pages.push({ offset: params.get("offset"), view });
+      return response({
+        movements: [],
+        payments: [],
+        statements: [],
+        forecast: view === "full" ? [{ month: "2026-11", currency: "UYU", amount: 12 }] : [],
+        next: pages.length === 1 ? 40 : null,
+      });
+    }),
+  );
+  const result = await cache().fetchInfiniteQuery({
+    ...cardActivityQueryOptions(client, id),
+    pages: 2,
+  });
+  expect(pages).toEqual([
+    { offset: "0", view: "full" },
+    { offset: "40", view: "history" },
+  ]);
+  expect(result.pages.flatMap((p) => p.forecast)).toEqual([
+    { month: "2026-11", currency: "UYU", amount: 12 },
+  ]);
+});
 test("the explicit-read barrier waits for a pending canonical write and is cancelled with its session", async () => {
   let arrived!: () => void, release!: () => void;
   const started = new Promise<void>((resolve) => {

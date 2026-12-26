@@ -3,6 +3,7 @@ import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import {
   cardActivitySchema,
   cardScheduleSchema,
+  type CardActivityQuery,
   type ScheduleQuery,
 } from "../../../shared/card-read-contract.js";
 import { namedBatch } from "../batch.js";
@@ -66,7 +67,16 @@ export async function getCardSchedule(
 }
 
 const pageSize = 40;
-export async function getCardActivity(db: Db, id: string, offset = 0, now = new Date()) {
+export async function getCardActivity(
+  db: Db,
+  id: string,
+  offset = 0,
+  now = new Date(),
+  view: CardActivityQuery["view"] = "full",
+) {
+  // Infinite scrolling reuses the first page's statements and forecast. The
+  // per-movement states below still use every effective payment on the card.
+  const full = view === "full";
   const rows = await namedBatch(db, {
     isolation: db.execute(sql`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY`),
     items: db
@@ -94,6 +104,7 @@ export async function getCardActivity(db: Db, id: string, offset = 0, now = new 
       .from(statements)
       .where(
         and(
+          full ? undefined : sql`false`,
           eq(statements.creditCardId, id),
           sql`${statements.closedAt}<=${now.toISOString()}::timestamptz`,
         ),
@@ -128,8 +139,8 @@ export async function getCardActivity(db: Db, id: string, offset = 0, now = new 
           OR EXISTS(SELECT 1 FROM credit_card_records r WHERE r.original_record_id=v.id AND r.deleted_at IS NULL)) AS locked
        FROM visible v
      ) SELECT (SELECT jsonb_object_agg(id::text,to_jsonb(s)) FROM states s) AS states,
-        (SELECT jsonb_object_agg(statement_id::text,to_jsonb(s)) FROM by_statement s) AS balances,
-        (SELECT jsonb_agg(to_jsonb(f) ORDER BY month,currency) FROM forecast f) AS forecast`),
+        CASE WHEN ${full}::boolean THEN (SELECT jsonb_object_agg(statement_id::text,to_jsonb(s)) FROM by_statement s) END AS balances,
+        CASE WHEN ${full}::boolean THEN (SELECT jsonb_agg(to_jsonb(f) ORDER BY month,currency) FROM forecast f) END AS forecast`),
   });
   const result = rows.totals.rows[0]!;
   const balances = (result.balances ?? {}) as Record<

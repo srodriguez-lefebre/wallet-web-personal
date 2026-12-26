@@ -75,6 +75,7 @@ export type CardSchedule = z.infer<typeof cardScheduleSchema>;
 export type ScheduleQuery = z.infer<typeof scheduleQuery>;
 export const cardActivityQuery = z.object({
   offset: z.coerce.number().int().min(0).max(10_000_000).default(0),
+  view: z.enum(["full", "history"]).optional(),
 });
 export const cardActivitySchema = z.object({
   movements: z.array(
@@ -108,6 +109,7 @@ export const cardActivitySchema = z.object({
   ),
   forecast: z.array(z.object({ month: z.string(), currency: currencySchema, amount: z.number() })),
 });
+export type CardActivityQuery = z.infer<typeof cardActivityQuery>;
 export type CardActivity = z.infer<typeof cardActivitySchema>;
 export type CardAgendaQuery = z.infer<typeof cardAgendaQuerySchema>;
 export type CardAgenda = z.infer<typeof cardAgendaSchema>;

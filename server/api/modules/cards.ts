@@ -33,7 +33,7 @@ export const cardsHandlers = {
   "cards.schedule": async (ctx, { params, query }) =>
     found(await getCardSchedule(ctx.db, params.id, query, ctx.now), "Purchase"),
   "cards.activity": (ctx, { params, query }) =>
-    getCardActivity(ctx.db, params.id, query.offset, ctx.now),
+    getCardActivity(ctx.db, params.id, query.offset, ctx.now, query.view),
   "cards.ledger": (ctx, { params }) => getCardLedger(ctx.db, params.id),
   "cards.refreshStatements": async (ctx) => {
     await ensureCreditCardStatements(ctx.db);

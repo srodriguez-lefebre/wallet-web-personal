@@ -430,6 +430,12 @@ test("upcoming totals, unassigned credit and oldest unpaid statement agree after
   expect(lastPage.statements).toEqual(first.statements);
   expect(first.statements).toEqual(atCutoff.statements);
   expect(lastPage.forecast).toEqual(atCutoff.forecast);
+  const history = await getCardActivity(db, cardId, first.next!, april, "history");
+  expect(history).toEqual({ ...lastPage, statements: [], forecast: [] });
+  expect(history.movements.find((m) => m.id === purchaseId)).toMatchObject({
+    locked: true,
+    settledParts: 0,
+  });
   const grouped = await getCreditCardSummaries(db, new Date("2024-08-19"));
   expect(grouped.find((row) => row.card.id === cardId)).toMatchObject({
     status: "overdue",
