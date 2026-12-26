@@ -58,6 +58,7 @@ export const goalReservationSchema = z.object({
 });
 
 export const goalReservationReleaseSchema = z.object({
+  idempotencyKey: uuidSchema.optional(),
   goalId: uuidSchema,
   accountId: uuidSchema,
   amount: positiveMoneySchema,

@@ -14,9 +14,9 @@ import { toNumeric } from "../mappers.js";
 import { accounts, goalReservationMovements, goals } from "../schema.js";
 
 import type { Account, RecordGoalAssociation } from "../../../shared/types.js";
-import type { Db, NewRecord, ReservationMovementWrite } from "../input-types.js";
+import type { Db, RecordDraft, ReservationMovementWrite } from "../input-types.js";
 
-export function requestedGoalAssociations(input: NewRecord): RecordGoalAssociation[] {
+export function requestedGoalAssociations(input: RecordDraft): RecordGoalAssociation[] {
   const explicit = input.goalAssociations ?? [];
   if (explicit.length) return explicit;
   return (input.goalIds ?? []).map((goalId) => ({
@@ -30,7 +30,7 @@ export function requestedGoalAssociations(input: NewRecord): RecordGoalAssociati
 export function recordGoalWriteQueries(
   db: Db,
   recordId: string,
-  input: NewRecord,
+  input: RecordDraft,
   associations: RecordGoalAssociation[],
   preservedAutomaticGoalIds = new Set<string>(),
 ) {
@@ -54,7 +54,7 @@ export function recordGoalWriteQueries(
 
 export async function resolveGoalAssociations(
   db: Db,
-  input: NewRecord,
+  input: RecordDraft,
   preservedGoalIds = new Set<string>(),
   captureAutomatic = true,
 ) {
@@ -110,7 +110,7 @@ export async function resolveGoalAssociations(
 export async function buildRecordReservationMovements(
   db: Db,
   recordId: string,
-  input: NewRecord,
+  input: RecordDraft,
   associations: RecordGoalAssociation[],
   unresolvedAutomatic?: {
     goalIds: Set<string>;
@@ -202,7 +202,7 @@ export async function buildRecordReservationMovements(
   return values;
 }
 
-export async function prepareRecordGoalWrites(db: Db, recordId: string, input: NewRecord) {
+export async function prepareRecordGoalWrites(db: Db, recordId: string, input: RecordDraft) {
   const resolved = await resolveGoalAssociations(db, input);
   const unresolvedAutomatic = { goalIds: new Set<string>(), warnings: [] as string[] };
   const movements = await buildRecordReservationMovements(

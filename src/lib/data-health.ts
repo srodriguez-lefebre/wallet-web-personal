@@ -6,6 +6,8 @@ export interface BackupReceipt {
   requestedAt: string;
   records: number;
   cardRecords: number;
+  bytes?: number;
+  checksum?: string;
 }
 export function backupFilename(date = new Date()) {
   return `wallet-backup-${date.toISOString().replaceAll(":", "-").replace(".", "-")}.json`;
@@ -13,9 +15,11 @@ export function backupFilename(date = new Date()) {
 export function rememberBackupExport(
   dataset: { records: readonly unknown[]; creditCardRecords: readonly unknown[] },
   date = new Date(),
+  verified?: { bytes: number; checksum: string },
 ): BackupReceipt {
   const receipt = {
     requestedAt: date.toISOString(),
+    ...(verified ? { bytes: verified.bytes, checksum: verified.checksum } : {}),
     records: dataset.records.length,
     cardRecords: dataset.creditCardRecords.length,
   };
@@ -36,6 +40,12 @@ export function readBackupReceipt(): BackupReceipt | null {
       value.cardRecords >= 0
       ? {
           requestedAt: value.requestedAt,
+          ...(Number.isInteger(value.bytes) &&
+          (value.bytes ?? 0) > 0 &&
+          value.checksum &&
+          /^[a-f0-9]{64}$/.test(value.checksum)
+            ? { bytes: value.bytes, checksum: value.checksum }
+            : {}),
           records: value.records,
           cardRecords: value.cardRecords,
         }

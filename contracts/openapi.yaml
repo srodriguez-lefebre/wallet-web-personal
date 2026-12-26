@@ -1990,6 +1990,11 @@ paths:
                     items:
                       additionalProperties: false
                       properties:
+                        billingTimeZone:
+                          enum:
+                            - UTC
+                            - America/Montevideo
+                          type: string
                         closingDay:
                           maximum: 31
                           minimum: 1
@@ -2080,6 +2085,11 @@ paths:
               $schema: https://json-schema.org/draft/2020-12/schema
               additionalProperties: false
               properties:
+                billingTimeZone:
+                  enum:
+                    - UTC
+                    - America/Montevideo
+                  type: string
                 closingDay:
                   maximum: 31
                   minimum: 1
@@ -2141,6 +2151,11 @@ paths:
                     $schema: https://json-schema.org/draft/2020-12/schema
                     additionalProperties: false
                     properties:
+                      billingTimeZone:
+                        enum:
+                          - UTC
+                          - America/Montevideo
+                        type: string
                       closingDay:
                         maximum: 31
                         minimum: 1
@@ -2264,6 +2279,11 @@ paths:
                         card:
                           additionalProperties: false
                           properties:
+                            billingTimeZone:
+                              enum:
+                                - UTC
+                                - America/Montevideo
+                              type: string
                             closingDay:
                               maximum: 31
                               minimum: 1
@@ -2587,6 +2607,11 @@ paths:
               $schema: https://json-schema.org/draft/2020-12/schema
               additionalProperties: false
               properties:
+                billingTimeZone:
+                  enum:
+                    - UTC
+                    - America/Montevideo
+                  type: string
                 closingDay:
                   maximum: 31
                   minimum: 1
@@ -2639,6 +2664,11 @@ paths:
                     $schema: https://json-schema.org/draft/2020-12/schema
                     additionalProperties: false
                     properties:
+                      billingTimeZone:
+                        enum:
+                          - UTC
+                          - America/Montevideo
+                        type: string
                       closingDay:
                         maximum: 31
                         minimum: 1
@@ -2977,6 +3007,11 @@ paths:
                                 accountTotal:
                                   exclusiveMinimum: 0
                                   type: number
+                                billingTimeZone:
+                                  enum:
+                                    - UTC
+                                    - America/Montevideo
+                                  type: string
                                 close:
                                   anyOf:
                                     - format: date-time
@@ -2984,6 +3019,10 @@ paths:
                                       type: string
                                     - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
                                       type: string
+                                closingDay:
+                                  maximum: 31
+                                  minimum: 1
+                                  type: integer
                                 count:
                                   maximum: 60
                                   minimum: 2
@@ -2997,6 +3036,10 @@ paths:
                                       type: string
                                     - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
                                       type: string
+                                dueDay:
+                                  maximum: 31
+                                  minimum: 1
+                                  type: integer
                                 limitTotal:
                                   exclusiveMinimum: 0
                                   type: number
@@ -3730,6 +3773,11 @@ paths:
                             accountTotal:
                               exclusiveMinimum: 0
                               type: number
+                            billingTimeZone:
+                              enum:
+                                - UTC
+                                - America/Montevideo
+                              type: string
                             close:
                               anyOf:
                                 - format: date-time
@@ -3737,6 +3785,10 @@ paths:
                                   type: string
                                 - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
                                   type: string
+                            closingDay:
+                              maximum: 31
+                              minimum: 1
+                              type: integer
                             count:
                               maximum: 60
                               minimum: 2
@@ -3750,6 +3802,10 @@ paths:
                                   type: string
                                 - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
                                   type: string
+                            dueDay:
+                              maximum: 31
+                              minimum: 1
+                              type: integer
                             limitTotal:
                               exclusiveMinimum: 0
                               type: number
@@ -3985,6 +4041,11 @@ paths:
                           accountTotal:
                             exclusiveMinimum: 0
                             type: number
+                          billingTimeZone:
+                            enum:
+                              - UTC
+                              - America/Montevideo
+                            type: string
                           close:
                             anyOf:
                               - format: date-time
@@ -3992,6 +4053,10 @@ paths:
                                 type: string
                               - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
                                 type: string
+                          closingDay:
+                            maximum: 31
+                            minimum: 1
+                            type: integer
                           count:
                             maximum: 60
                             minimum: 2
@@ -4005,6 +4070,10 @@ paths:
                                 type: string
                               - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
                                 type: string
+                          dueDay:
+                            maximum: 31
+                            minimum: 1
+                            type: integer
                           limitTotal:
                             exclusiveMinimum: 0
                             type: number
@@ -4328,6 +4397,11 @@ paths:
                           accountTotal:
                             exclusiveMinimum: 0
                             type: number
+                          billingTimeZone:
+                            enum:
+                              - UTC
+                              - America/Montevideo
+                            type: string
                           close:
                             anyOf:
                               - format: date-time
@@ -4335,6 +4409,10 @@ paths:
                                 type: string
                               - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
                                 type: string
+                          closingDay:
+                            maximum: 31
+                            minimum: 1
+                            type: integer
                           count:
                             maximum: 60
                             minimum: 2
@@ -4348,6 +4426,10 @@ paths:
                                 type: string
                               - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
                                 type: string
+                          dueDay:
+                            maximum: 31
+                            minimum: 1
+                            type: integer
                           limitTotal:
                             exclusiveMinimum: 0
                             type: number
@@ -4700,6 +4782,11 @@ paths:
                           accountTotal:
                             exclusiveMinimum: 0
                             type: number
+                          billingTimeZone:
+                            enum:
+                              - UTC
+                              - America/Montevideo
+                            type: string
                           close:
                             anyOf:
                               - format: date-time
@@ -4707,6 +4794,10 @@ paths:
                                 type: string
                               - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
                                 type: string
+                          closingDay:
+                            maximum: 31
+                            minimum: 1
+                            type: integer
                           count:
                             maximum: 60
                             minimum: 2
@@ -4720,6 +4811,10 @@ paths:
                                 type: string
                               - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
                                 type: string
+                          dueDay:
+                            maximum: 31
+                            minimum: 1
+                            type: integer
                           limitTotal:
                             exclusiveMinimum: 0
                             type: number
@@ -5151,6 +5246,11 @@ paths:
                       card:
                         additionalProperties: false
                         properties:
+                          billingTimeZone:
+                            enum:
+                              - UTC
+                              - America/Montevideo
+                            type: string
                           closingDay:
                             maximum: 31
                             minimum: 1
@@ -6090,6 +6190,50 @@ paths:
                           format: uuid
                           pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                           type: string
+                        adjustments:
+                          items:
+                            additionalProperties: false
+                            properties:
+                              at:
+                                anyOf:
+                                  - format: date-time
+                                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                    type: string
+                                  - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
+                                    type: string
+                              originalAfter:
+                                anyOf:
+                                  - exclusiveMinimum: 0
+                                    type: number
+                                  - type: "null"
+                              originalBefore:
+                                anyOf:
+                                  - exclusiveMinimum: 0
+                                    type: number
+                                  - type: "null"
+                              pendingAfter:
+                                anyOf:
+                                  - minimum: 0
+                                    type: number
+                                  - type: "null"
+                              pendingBefore:
+                                anyOf:
+                                  - minimum: 0
+                                    type: number
+                                  - type: "null"
+                              reason:
+                                maxLength: 300
+                                minLength: 1
+                                type: string
+                            required:
+                              - at
+                              - reason
+                              - originalBefore
+                              - originalAfter
+                              - pendingBefore
+                              - pendingAfter
+                            type: object
+                          type: array
                         categoryId:
                           format: uuid
                           pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
@@ -6213,6 +6357,50 @@ paths:
                   format: uuid
                   pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                   type: string
+                adjustments:
+                  items:
+                    additionalProperties: false
+                    properties:
+                      at:
+                        anyOf:
+                          - format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            type: string
+                          - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
+                            type: string
+                      originalAfter:
+                        anyOf:
+                          - exclusiveMinimum: 0
+                            type: number
+                          - type: "null"
+                      originalBefore:
+                        anyOf:
+                          - exclusiveMinimum: 0
+                            type: number
+                          - type: "null"
+                      pendingAfter:
+                        anyOf:
+                          - minimum: 0
+                            type: number
+                          - type: "null"
+                      pendingBefore:
+                        anyOf:
+                          - minimum: 0
+                            type: number
+                          - type: "null"
+                      reason:
+                        maxLength: 300
+                        minLength: 1
+                        type: string
+                    required:
+                      - at
+                      - reason
+                      - originalBefore
+                      - originalAfter
+                      - pendingBefore
+                      - pendingAfter
+                    type: object
+                  type: array
                 categoryId:
                   format: uuid
                   pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
@@ -6307,6 +6495,50 @@ paths:
                         format: uuid
                         pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                         type: string
+                      adjustments:
+                        items:
+                          additionalProperties: false
+                          properties:
+                            at:
+                              anyOf:
+                                - format: date-time
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                  type: string
+                                - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
+                                  type: string
+                            originalAfter:
+                              anyOf:
+                                - exclusiveMinimum: 0
+                                  type: number
+                                - type: "null"
+                            originalBefore:
+                              anyOf:
+                                - exclusiveMinimum: 0
+                                  type: number
+                                - type: "null"
+                            pendingAfter:
+                              anyOf:
+                                - minimum: 0
+                                  type: number
+                                - type: "null"
+                            pendingBefore:
+                              anyOf:
+                                - minimum: 0
+                                  type: number
+                                - type: "null"
+                            reason:
+                              maxLength: 300
+                              minLength: 1
+                              type: string
+                          required:
+                            - at
+                            - reason
+                            - originalBefore
+                            - originalAfter
+                            - pendingBefore
+                            - pendingAfter
+                          type: object
+                        type: array
                       categoryId:
                         format: uuid
                         pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
@@ -6452,6 +6684,50 @@ paths:
                           format: uuid
                           pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                           type: string
+                        adjustments:
+                          items:
+                            additionalProperties: false
+                            properties:
+                              at:
+                                anyOf:
+                                  - format: date-time
+                                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                    type: string
+                                  - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
+                                    type: string
+                              originalAfter:
+                                anyOf:
+                                  - exclusiveMinimum: 0
+                                    type: number
+                                  - type: "null"
+                              originalBefore:
+                                anyOf:
+                                  - exclusiveMinimum: 0
+                                    type: number
+                                  - type: "null"
+                              pendingAfter:
+                                anyOf:
+                                  - minimum: 0
+                                    type: number
+                                  - type: "null"
+                              pendingBefore:
+                                anyOf:
+                                  - minimum: 0
+                                    type: number
+                                  - type: "null"
+                              reason:
+                                maxLength: 300
+                                minLength: 1
+                                type: string
+                            required:
+                              - at
+                              - reason
+                              - originalBefore
+                              - originalAfter
+                              - pendingBefore
+                              - pendingAfter
+                            type: object
+                          type: array
                         categoryId:
                           format: uuid
                           pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
@@ -6650,6 +6926,10 @@ paths:
                       pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                       type: string
                     - type: "null"
+                adjustmentReason:
+                  maxLength: 300
+                  minLength: 1
+                  type: string
                 categoryId:
                   format: uuid
                   pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
@@ -6745,6 +7025,50 @@ paths:
                         format: uuid
                         pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                         type: string
+                      adjustments:
+                        items:
+                          additionalProperties: false
+                          properties:
+                            at:
+                              anyOf:
+                                - format: date-time
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                  type: string
+                                - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
+                                  type: string
+                            originalAfter:
+                              anyOf:
+                                - exclusiveMinimum: 0
+                                  type: number
+                                - type: "null"
+                            originalBefore:
+                              anyOf:
+                                - exclusiveMinimum: 0
+                                  type: number
+                                - type: "null"
+                            pendingAfter:
+                              anyOf:
+                                - minimum: 0
+                                  type: number
+                                - type: "null"
+                            pendingBefore:
+                              anyOf:
+                                - minimum: 0
+                                  type: number
+                                - type: "null"
+                            reason:
+                              maxLength: 300
+                              minLength: 1
+                              type: string
+                          required:
+                            - at
+                            - reason
+                            - originalBefore
+                            - originalAfter
+                            - pendingBefore
+                            - pendingAfter
+                          type: object
+                        type: array
                       categoryId:
                         format: uuid
                         pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
@@ -6944,6 +7268,50 @@ paths:
                             format: uuid
                             pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                             type: string
+                          adjustments:
+                            items:
+                              additionalProperties: false
+                              properties:
+                                at:
+                                  anyOf:
+                                    - format: date-time
+                                      pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                      type: string
+                                    - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
+                                      type: string
+                                originalAfter:
+                                  anyOf:
+                                    - exclusiveMinimum: 0
+                                      type: number
+                                    - type: "null"
+                                originalBefore:
+                                  anyOf:
+                                    - exclusiveMinimum: 0
+                                      type: number
+                                    - type: "null"
+                                pendingAfter:
+                                  anyOf:
+                                    - minimum: 0
+                                      type: number
+                                    - type: "null"
+                                pendingBefore:
+                                  anyOf:
+                                    - minimum: 0
+                                      type: number
+                                    - type: "null"
+                                reason:
+                                  maxLength: 300
+                                  minLength: 1
+                                  type: string
+                              required:
+                                - at
+                                - reason
+                                - originalBefore
+                                - originalAfter
+                                - pendingBefore
+                                - pendingAfter
+                              type: object
+                            type: array
                           categoryId:
                             format: uuid
                             pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
@@ -7084,7 +7452,6 @@ paths:
                             exclusiveMinimum: 0
                             type: number
                           exchangeRateToPrimary:
-                            default: 1
                             minimum: 0
                             type: number
                           goalAssociations:
@@ -7396,6 +7763,10 @@ paths:
                   format: uuid
                   pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                   type: string
+                idempotencyKey:
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                  type: string
                 note:
                   type: string
               required:
@@ -7527,6 +7898,10 @@ paths:
                   exclusiveMinimum: 0
                   type: number
                 goalId:
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                  type: string
+                idempotencyKey:
                   format: uuid
                   pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                   type: string
@@ -10341,7 +10716,6 @@ paths:
                               exclusiveMinimum: 0
                               type: number
                             exchangeRateToPrimary:
-                              default: 1
                               minimum: 0
                               type: number
                             goalAssociations:
@@ -10581,7 +10955,6 @@ paths:
                   exclusiveMinimum: 0
                   type: number
                 exchangeRateToPrimary:
-                  default: 1
                   minimum: 0
                   type: number
                 goalAssociations:
@@ -10671,7 +11044,6 @@ paths:
                 - goalAssociations
                 - paymentType
                 - paymentStatus
-                - exchangeRateToPrimary
                 - occurredAt
               type: object
         required: true
@@ -10738,7 +11110,6 @@ paths:
                         exclusiveMinimum: 0
                         type: number
                       exchangeRateToPrimary:
-                        default: 1
                         minimum: 0
                         type: number
                       goalAssociations:
@@ -10985,7 +11356,6 @@ paths:
                         exclusiveMinimum: 0
                         type: number
                       exchangeRateToPrimary:
-                        default: 1
                         minimum: 0
                         type: number
                       goalAssociations:
@@ -11075,7 +11445,6 @@ paths:
                       - goalAssociations
                       - paymentType
                       - paymentStatus
-                      - exchangeRateToPrimary
                       - occurredAt
                     type: object
                   maxItems: 200
@@ -11149,7 +11518,6 @@ paths:
                           exclusiveMinimum: 0
                           type: number
                         exchangeRateToPrimary:
-                          default: 1
                           minimum: 0
                           type: number
                         goalAssociations:
@@ -11645,7 +12013,6 @@ paths:
                         exclusiveMinimum: 0
                         type: number
                       exchangeRateToPrimary:
-                        default: 1
                         minimum: 0
                         type: number
                       goalAssociations:
@@ -12440,6 +12807,8 @@ paths:
                         type: string
                       includeHiddenAccountsInReports:
                         type: boolean
+                      localClassificationOnly:
+                        type: boolean
                       locale:
                         const: es-UY
                         type: string
@@ -12549,6 +12918,8 @@ paths:
                   type: string
                 includeHiddenAccountsInReports:
                   type: boolean
+                localClassificationOnly:
+                  type: boolean
                 locale:
                   const: es-UY
                   type: string
@@ -12624,6 +12995,8 @@ paths:
                           - other
                         type: string
                       includeHiddenAccountsInReports:
+                        type: boolean
+                      localClassificationOnly:
                         type: boolean
                       locale:
                         const: es-UY
@@ -12742,6 +13115,8 @@ paths:
                   type: string
                 includeHiddenAccountsInReports:
                   type: boolean
+                localClassificationOnly:
+                  type: boolean
                 locale:
                   const: es-UY
                   type: string
@@ -12823,6 +13198,8 @@ paths:
                           - other
                         type: string
                       includeHiddenAccountsInReports:
+                        type: boolean
+                      localClassificationOnly:
                         type: boolean
                       locale:
                         const: es-UY
@@ -13518,6 +13895,11 @@ paths:
                                 accountTotal:
                                   exclusiveMinimum: 0
                                   type: number
+                                billingTimeZone:
+                                  enum:
+                                    - UTC
+                                    - America/Montevideo
+                                  type: string
                                 close:
                                   anyOf:
                                     - format: date-time
@@ -13525,6 +13907,10 @@ paths:
                                       type: string
                                     - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
                                       type: string
+                                closingDay:
+                                  maximum: 31
+                                  minimum: 1
+                                  type: integer
                                 count:
                                   maximum: 60
                                   minimum: 2
@@ -13538,6 +13924,10 @@ paths:
                                       type: string
                                     - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
                                       type: string
+                                dueDay:
+                                  maximum: 31
+                                  minimum: 1
+                                  type: integer
                                 limitTotal:
                                   exclusiveMinimum: 0
                                   type: number
@@ -13673,6 +14063,11 @@ paths:
                         items:
                           additionalProperties: false
                           properties:
+                            billingTimeZone:
+                              enum:
+                                - UTC
+                                - America/Montevideo
+                              type: string
                             closingDay:
                               maximum: 31
                               minimum: 1
@@ -13737,6 +14132,50 @@ paths:
                               format: uuid
                               pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                               type: string
+                            adjustments:
+                              items:
+                                additionalProperties: false
+                                properties:
+                                  at:
+                                    anyOf:
+                                      - format: date-time
+                                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                        type: string
+                                      - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
+                                        type: string
+                                  originalAfter:
+                                    anyOf:
+                                      - exclusiveMinimum: 0
+                                        type: number
+                                      - type: "null"
+                                  originalBefore:
+                                    anyOf:
+                                      - exclusiveMinimum: 0
+                                        type: number
+                                      - type: "null"
+                                  pendingAfter:
+                                    anyOf:
+                                      - minimum: 0
+                                        type: number
+                                      - type: "null"
+                                  pendingBefore:
+                                    anyOf:
+                                      - minimum: 0
+                                        type: number
+                                      - type: "null"
+                                  reason:
+                                    maxLength: 300
+                                    minLength: 1
+                                    type: string
+                                required:
+                                  - at
+                                  - reason
+                                  - originalBefore
+                                  - originalAfter
+                                  - pendingBefore
+                                  - pendingAfter
+                                type: object
+                              type: array
                             categoryId:
                               format: uuid
                               pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
@@ -14298,7 +14737,6 @@ paths:
                               exclusiveMinimum: 0
                               type: number
                             exchangeRateToPrimary:
-                              default: 1
                               minimum: 0
                               type: number
                             goalAssociations:
@@ -14549,6 +14987,8 @@ paths:
                               - other
                             type: string
                           includeHiddenAccountsInReports:
+                            type: boolean
+                          localClassificationOnly:
                             type: boolean
                           locale:
                             const: es-UY
@@ -15133,6 +15573,11 @@ paths:
                                 accountTotal:
                                   exclusiveMinimum: 0
                                   type: number
+                                billingTimeZone:
+                                  enum:
+                                    - UTC
+                                    - America/Montevideo
+                                  type: string
                                 close:
                                   anyOf:
                                     - format: date-time
@@ -15140,6 +15585,10 @@ paths:
                                       type: string
                                     - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
                                       type: string
+                                closingDay:
+                                  maximum: 31
+                                  minimum: 1
+                                  type: integer
                                 count:
                                   maximum: 60
                                   minimum: 2
@@ -15153,6 +15602,10 @@ paths:
                                       type: string
                                     - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
                                       type: string
+                                dueDay:
+                                  maximum: 31
+                                  minimum: 1
+                                  type: integer
                                 limitTotal:
                                   exclusiveMinimum: 0
                                   type: number
@@ -15318,6 +15771,11 @@ paths:
                         items:
                           additionalProperties: false
                           properties:
+                            billingTimeZone:
+                              enum:
+                                - UTC
+                                - America/Montevideo
+                              type: string
                             closingDay:
                               maximum: 31
                               minimum: 1
@@ -15405,6 +15863,50 @@ paths:
                               format: uuid
                               pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                               type: string
+                            adjustments:
+                              items:
+                                additionalProperties: false
+                                properties:
+                                  at:
+                                    anyOf:
+                                      - format: date-time
+                                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                        type: string
+                                      - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
+                                        type: string
+                                  originalAfter:
+                                    anyOf:
+                                      - exclusiveMinimum: 0
+                                        type: number
+                                      - type: "null"
+                                  originalBefore:
+                                    anyOf:
+                                      - exclusiveMinimum: 0
+                                        type: number
+                                      - type: "null"
+                                  pendingAfter:
+                                    anyOf:
+                                      - minimum: 0
+                                        type: number
+                                      - type: "null"
+                                  pendingBefore:
+                                    anyOf:
+                                      - minimum: 0
+                                        type: number
+                                      - type: "null"
+                                  reason:
+                                    maxLength: 300
+                                    minLength: 1
+                                    type: string
+                                required:
+                                  - at
+                                  - reason
+                                  - originalBefore
+                                  - originalAfter
+                                  - pendingBefore
+                                  - pendingAfter
+                                type: object
+                              type: array
                             categoryId:
                               format: uuid
                               pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
@@ -16361,7 +16863,6 @@ paths:
                               exclusiveMinimum: 0
                               type: number
                             exchangeRateToPrimary:
-                              default: 1
                               minimum: 0
                               type: number
                             goalAssociations:
@@ -16663,6 +17164,8 @@ paths:
                             pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                             type: string
                           includeHiddenAccountsInReports:
+                            type: boolean
+                          localClassificationOnly:
                             type: boolean
                           locale:
                             const: es-UY
@@ -17136,6 +17639,11 @@ paths:
                                     accountTotal:
                                       exclusiveMinimum: 0
                                       type: number
+                                    billingTimeZone:
+                                      enum:
+                                        - UTC
+                                        - America/Montevideo
+                                      type: string
                                     close:
                                       anyOf:
                                         - format: date-time
@@ -17143,6 +17651,10 @@ paths:
                                           type: string
                                         - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
                                           type: string
+                                    closingDay:
+                                      maximum: 31
+                                      minimum: 1
+                                      type: integer
                                     count:
                                       maximum: 60
                                       minimum: 2
@@ -17156,6 +17668,10 @@ paths:
                                           type: string
                                         - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
                                           type: string
+                                    dueDay:
+                                      maximum: 31
+                                      minimum: 1
+                                      type: integer
                                     limitTotal:
                                       exclusiveMinimum: 0
                                       type: number
@@ -17291,6 +17807,11 @@ paths:
                             items:
                               additionalProperties: false
                               properties:
+                                billingTimeZone:
+                                  enum:
+                                    - UTC
+                                    - America/Montevideo
+                                  type: string
                                 closingDay:
                                   maximum: 31
                                   minimum: 1
@@ -17355,6 +17876,50 @@ paths:
                                   format: uuid
                                   pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                                   type: string
+                                adjustments:
+                                  items:
+                                    additionalProperties: false
+                                    properties:
+                                      at:
+                                        anyOf:
+                                          - format: date-time
+                                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                            type: string
+                                          - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
+                                            type: string
+                                      originalAfter:
+                                        anyOf:
+                                          - exclusiveMinimum: 0
+                                            type: number
+                                          - type: "null"
+                                      originalBefore:
+                                        anyOf:
+                                          - exclusiveMinimum: 0
+                                            type: number
+                                          - type: "null"
+                                      pendingAfter:
+                                        anyOf:
+                                          - minimum: 0
+                                            type: number
+                                          - type: "null"
+                                      pendingBefore:
+                                        anyOf:
+                                          - minimum: 0
+                                            type: number
+                                          - type: "null"
+                                      reason:
+                                        maxLength: 300
+                                        minLength: 1
+                                        type: string
+                                    required:
+                                      - at
+                                      - reason
+                                      - originalBefore
+                                      - originalAfter
+                                      - pendingBefore
+                                      - pendingAfter
+                                    type: object
+                                  type: array
                                 categoryId:
                                   format: uuid
                                   pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
@@ -17916,7 +18481,6 @@ paths:
                                   exclusiveMinimum: 0
                                   type: number
                                 exchangeRateToPrimary:
-                                  default: 1
                                   minimum: 0
                                   type: number
                                 goalAssociations:
@@ -18168,6 +18732,8 @@ paths:
                                 type: string
                               includeHiddenAccountsInReports:
                                 type: boolean
+                              localClassificationOnly:
+                                type: boolean
                               locale:
                                 const: es-UY
                                 type: string
@@ -18258,6 +18824,50 @@ paths:
                               format: uuid
                               pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                               type: string
+                            adjustments:
+                              items:
+                                additionalProperties: false
+                                properties:
+                                  at:
+                                    anyOf:
+                                      - format: date-time
+                                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                        type: string
+                                      - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
+                                        type: string
+                                  originalAfter:
+                                    anyOf:
+                                      - exclusiveMinimum: 0
+                                        type: number
+                                      - type: "null"
+                                  originalBefore:
+                                    anyOf:
+                                      - exclusiveMinimum: 0
+                                        type: number
+                                      - type: "null"
+                                  pendingAfter:
+                                    anyOf:
+                                      - minimum: 0
+                                        type: number
+                                      - type: "null"
+                                  pendingBefore:
+                                    anyOf:
+                                      - minimum: 0
+                                        type: number
+                                      - type: "null"
+                                  reason:
+                                    maxLength: 300
+                                    minLength: 1
+                                    type: string
+                                required:
+                                  - at
+                                  - reason
+                                  - originalBefore
+                                  - originalAfter
+                                  - pendingBefore
+                                  - pendingAfter
+                                type: object
+                              type: array
                             categoryId:
                               format: uuid
                               pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
@@ -18443,6 +19053,50 @@ paths:
                               format: uuid
                               pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                               type: string
+                            adjustments:
+                              items:
+                                additionalProperties: false
+                                properties:
+                                  at:
+                                    anyOf:
+                                      - format: date-time
+                                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                        type: string
+                                      - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
+                                        type: string
+                                  originalAfter:
+                                    anyOf:
+                                      - exclusiveMinimum: 0
+                                        type: number
+                                      - type: "null"
+                                  originalBefore:
+                                    anyOf:
+                                      - exclusiveMinimum: 0
+                                        type: number
+                                      - type: "null"
+                                  pendingAfter:
+                                    anyOf:
+                                      - minimum: 0
+                                        type: number
+                                      - type: "null"
+                                  pendingBefore:
+                                    anyOf:
+                                      - minimum: 0
+                                        type: number
+                                      - type: "null"
+                                  reason:
+                                    maxLength: 300
+                                    minLength: 1
+                                    type: string
+                                required:
+                                  - at
+                                  - reason
+                                  - originalBefore
+                                  - originalAfter
+                                  - pendingBefore
+                                  - pendingAfter
+                                type: object
+                              type: array
                             categoryId:
                               format: uuid
                               pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
@@ -18590,7 +19244,6 @@ paths:
                                   exclusiveMinimum: 0
                                   type: number
                                 exchangeRateToPrimary:
-                                  default: 1
                                   minimum: 0
                                   type: number
                                 goalAssociations:
@@ -18902,10 +19555,17 @@ paths:
                                 - id
                               type: object
                             type: array
+                          classificationConfigured:
+                            type: boolean
                           creditCards:
                             items:
                               additionalProperties: false
                               properties:
+                                billingTimeZone:
+                                  enum:
+                                    - UTC
+                                    - America/Montevideo
+                                  type: string
                                 closingDay:
                                   maximum: 31
                                   minimum: 1
@@ -18981,6 +19641,50 @@ paths:
                                   format: uuid
                                   pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                                   type: string
+                                adjustments:
+                                  items:
+                                    additionalProperties: false
+                                    properties:
+                                      at:
+                                        anyOf:
+                                          - format: date-time
+                                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                            type: string
+                                          - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
+                                            type: string
+                                      originalAfter:
+                                        anyOf:
+                                          - exclusiveMinimum: 0
+                                            type: number
+                                          - type: "null"
+                                      originalBefore:
+                                        anyOf:
+                                          - exclusiveMinimum: 0
+                                            type: number
+                                          - type: "null"
+                                      pendingAfter:
+                                        anyOf:
+                                          - minimum: 0
+                                            type: number
+                                          - type: "null"
+                                      pendingBefore:
+                                        anyOf:
+                                          - minimum: 0
+                                            type: number
+                                          - type: "null"
+                                      reason:
+                                        maxLength: 300
+                                        minLength: 1
+                                        type: string
+                                    required:
+                                      - at
+                                      - reason
+                                      - originalBefore
+                                      - originalAfter
+                                      - pendingBefore
+                                      - pendingAfter
+                                    type: object
+                                  type: array
                                 categoryId:
                                   format: uuid
                                   pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
@@ -19646,6 +20350,8 @@ paths:
                                 type: string
                               includeHiddenAccountsInReports:
                                 type: boolean
+                              localClassificationOnly:
+                                type: boolean
                               locale:
                                 const: es-UY
                                 type: string
@@ -19764,6 +20470,112 @@ paths:
       security:
         - sessionBearer: []
       summary: Generate recurring debts and seed reference plus the first records page
+      tags:
+        - wallet
+      x-stability: stable
+  /api/wallet/export:
+    get:
+      operationId: wallet.exportPart
+      parameters:
+        - in: query
+          name: part
+          required: true
+          schema:
+            maximum: 63
+            minimum: 0
+            type: integer
+        - in: query
+          name: checksum
+          required: false
+          schema:
+            pattern: ^[a-f0-9]{64}$
+            type: string
+        - in: query
+          name: scope
+          required: true
+          schema:
+            default: backup
+            enum:
+              - backup
+              - active
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $schema: https://json-schema.org/draft/2020-12/schema
+                    additionalProperties: false
+                    properties:
+                      bytes:
+                        exclusiveMinimum: 0
+                        maximum: 33554432
+                        type: integer
+                      checksum:
+                        pattern: ^[a-f0-9]{64}$
+                        type: string
+                      part:
+                        maximum: 63
+                        minimum: 0
+                        type: integer
+                      payload:
+                        maxLength: 1400000
+                        minLength: 4
+                        pattern: ^[A-Za-z0-9+/]+={0,2}$
+                        type: string
+                      total:
+                        exclusiveMinimum: 0
+                        maximum: 64
+                        type: integer
+                    required:
+                      - part
+                      - total
+                      - checksum
+                      - bytes
+                      - payload
+                    type: object
+                  error:
+                    type: "null"
+                required:
+                  - data
+                  - error
+                type: object
+          description: Success
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Error 400
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Error 401
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Error 409
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Error 422
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Error 500
+      security:
+        - sessionBearer: []
+      summary: Read one compressed part of a consistent snapshot, pinned to a checksum
       tags:
         - wallet
       x-stability: stable
@@ -19943,10 +20755,17 @@ paths:
                             - id
                           type: object
                         type: array
+                      classificationConfigured:
+                        type: boolean
                       creditCards:
                         items:
                           additionalProperties: false
                           properties:
+                            billingTimeZone:
+                              enum:
+                                - UTC
+                                - America/Montevideo
+                              type: string
                             closingDay:
                               maximum: 31
                               minimum: 1
@@ -20022,6 +20841,50 @@ paths:
                               format: uuid
                               pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                               type: string
+                            adjustments:
+                              items:
+                                additionalProperties: false
+                                properties:
+                                  at:
+                                    anyOf:
+                                      - format: date-time
+                                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                        type: string
+                                      - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
+                                        type: string
+                                  originalAfter:
+                                    anyOf:
+                                      - exclusiveMinimum: 0
+                                        type: number
+                                      - type: "null"
+                                  originalBefore:
+                                    anyOf:
+                                      - exclusiveMinimum: 0
+                                        type: number
+                                      - type: "null"
+                                  pendingAfter:
+                                    anyOf:
+                                      - minimum: 0
+                                        type: number
+                                      - type: "null"
+                                  pendingBefore:
+                                    anyOf:
+                                      - minimum: 0
+                                        type: number
+                                      - type: "null"
+                                  reason:
+                                    maxLength: 300
+                                    minLength: 1
+                                    type: string
+                                required:
+                                  - at
+                                  - reason
+                                  - originalBefore
+                                  - originalAfter
+                                  - pendingBefore
+                                  - pendingAfter
+                                type: object
+                              type: array
                             categoryId:
                               format: uuid
                               pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
@@ -20687,6 +21550,8 @@ paths:
                             type: string
                           includeHiddenAccountsInReports:
                             type: boolean
+                          localClassificationOnly:
+                            type: boolean
                           locale:
                             const: es-UY
                             type: string
@@ -21271,6 +22136,11 @@ paths:
                           accountTotal:
                             exclusiveMinimum: 0
                             type: number
+                          billingTimeZone:
+                            enum:
+                              - UTC
+                              - America/Montevideo
+                            type: string
                           close:
                             anyOf:
                               - format: date-time
@@ -21278,6 +22148,10 @@ paths:
                                 type: string
                               - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
                                 type: string
+                          closingDay:
+                            maximum: 31
+                            minimum: 1
+                            type: integer
                           count:
                             maximum: 60
                             minimum: 2
@@ -21291,6 +22165,10 @@ paths:
                                 type: string
                               - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
                                 type: string
+                          dueDay:
+                            maximum: 31
+                            minimum: 1
+                            type: integer
                           limitTotal:
                             exclusiveMinimum: 0
                             type: number
@@ -21456,6 +22334,11 @@ paths:
                   items:
                     additionalProperties: false
                     properties:
+                      billingTimeZone:
+                        enum:
+                          - UTC
+                          - America/Montevideo
+                        type: string
                       closingDay:
                         maximum: 31
                         minimum: 1
@@ -21543,6 +22426,50 @@ paths:
                         format: uuid
                         pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                         type: string
+                      adjustments:
+                        items:
+                          additionalProperties: false
+                          properties:
+                            at:
+                              anyOf:
+                                - format: date-time
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                  type: string
+                                - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
+                                  type: string
+                            originalAfter:
+                              anyOf:
+                                - exclusiveMinimum: 0
+                                  type: number
+                                - type: "null"
+                            originalBefore:
+                              anyOf:
+                                - exclusiveMinimum: 0
+                                  type: number
+                                - type: "null"
+                            pendingAfter:
+                              anyOf:
+                                - minimum: 0
+                                  type: number
+                                - type: "null"
+                            pendingBefore:
+                              anyOf:
+                                - minimum: 0
+                                  type: number
+                                - type: "null"
+                            reason:
+                              maxLength: 300
+                              minLength: 1
+                              type: string
+                          required:
+                            - at
+                            - reason
+                            - originalBefore
+                            - originalAfter
+                            - pendingBefore
+                            - pendingAfter
+                          type: object
+                        type: array
                       categoryId:
                         format: uuid
                         pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
@@ -22499,7 +23426,6 @@ paths:
                         exclusiveMinimum: 0
                         type: number
                       exchangeRateToPrimary:
-                        default: 1
                         minimum: 0
                         type: number
                       goalAssociations:
@@ -22801,6 +23727,8 @@ paths:
                       pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                       type: string
                     includeHiddenAccountsInReports:
+                      type: boolean
+                    localClassificationOnly:
                       type: boolean
                     locale:
                       const: es-UY
@@ -23220,6 +24148,11 @@ paths:
                                 accountTotal:
                                   exclusiveMinimum: 0
                                   type: number
+                                billingTimeZone:
+                                  enum:
+                                    - UTC
+                                    - America/Montevideo
+                                  type: string
                                 close:
                                   anyOf:
                                     - format: date-time
@@ -23227,6 +24160,10 @@ paths:
                                       type: string
                                     - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
                                       type: string
+                                closingDay:
+                                  maximum: 31
+                                  minimum: 1
+                                  type: integer
                                 count:
                                   maximum: 60
                                   minimum: 2
@@ -23240,6 +24177,10 @@ paths:
                                       type: string
                                     - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
                                       type: string
+                                dueDay:
+                                  maximum: 31
+                                  minimum: 1
+                                  type: integer
                                 limitTotal:
                                   exclusiveMinimum: 0
                                   type: number
@@ -23375,6 +24316,11 @@ paths:
                         items:
                           additionalProperties: false
                           properties:
+                            billingTimeZone:
+                              enum:
+                                - UTC
+                                - America/Montevideo
+                              type: string
                             closingDay:
                               maximum: 31
                               minimum: 1
@@ -23439,6 +24385,50 @@ paths:
                               format: uuid
                               pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                               type: string
+                            adjustments:
+                              items:
+                                additionalProperties: false
+                                properties:
+                                  at:
+                                    anyOf:
+                                      - format: date-time
+                                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                        type: string
+                                      - pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?:Z))$
+                                        type: string
+                                  originalAfter:
+                                    anyOf:
+                                      - exclusiveMinimum: 0
+                                        type: number
+                                      - type: "null"
+                                  originalBefore:
+                                    anyOf:
+                                      - exclusiveMinimum: 0
+                                        type: number
+                                      - type: "null"
+                                  pendingAfter:
+                                    anyOf:
+                                      - minimum: 0
+                                        type: number
+                                      - type: "null"
+                                  pendingBefore:
+                                    anyOf:
+                                      - minimum: 0
+                                        type: number
+                                      - type: "null"
+                                  reason:
+                                    maxLength: 300
+                                    minLength: 1
+                                    type: string
+                                required:
+                                  - at
+                                  - reason
+                                  - originalBefore
+                                  - originalAfter
+                                  - pendingBefore
+                                  - pendingAfter
+                                type: object
+                              type: array
                             categoryId:
                               format: uuid
                               pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
@@ -24000,7 +24990,6 @@ paths:
                               exclusiveMinimum: 0
                               type: number
                             exchangeRateToPrimary:
-                              default: 1
                               minimum: 0
                               type: number
                             goalAssociations:
@@ -24252,6 +25241,8 @@ paths:
                             type: string
                           includeHiddenAccountsInReports:
                             type: boolean
+                          localClassificationOnly:
+                            type: boolean
                           locale:
                             const: es-UY
                             type: string
@@ -24374,6 +25365,229 @@ paths:
       security:
         - sessionBearer: []
       summary: Atomically replace a complete wallet backup
+      tags:
+        - wallet
+      x-stability: stable
+  /api/wallet/restore/commit:
+    post:
+      operationId: wallet.commitRestore
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $schema: https://json-schema.org/draft/2020-12/schema
+              additionalProperties: false
+              properties:
+                checksum:
+                  pattern: ^[a-f0-9]{64}$
+                  type: string
+                key:
+                  pattern: ^[A-Za-z0-9+/]{43}=$
+                  type: string
+                total:
+                  exclusiveMinimum: 0
+                  maximum: 64
+                  type: integer
+                transferId:
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                  type: string
+              required:
+                - transferId
+                - checksum
+                - total
+                - key
+              type: object
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $schema: https://json-schema.org/draft/2020-12/schema
+                    additionalProperties: false
+                    properties:
+                      accounts:
+                        maximum: 9007199254740991
+                        minimum: 0
+                        type: integer
+                      bytes:
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                        type: integer
+                      cardRecords:
+                        maximum: 9007199254740991
+                        minimum: 0
+                        type: integer
+                      checksum:
+                        pattern: ^[a-f0-9]{64}$
+                        type: string
+                      records:
+                        maximum: 9007199254740991
+                        minimum: 0
+                        type: integer
+                      restoredAt:
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                        type: string
+                      transferId:
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        type: string
+                    required:
+                      - transferId
+                      - checksum
+                      - restoredAt
+                      - bytes
+                      - records
+                      - cardRecords
+                      - accounts
+                    type: object
+                  error:
+                    type: "null"
+                required:
+                  - data
+                  - error
+                type: object
+          description: Success
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Error 400
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Error 401
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Error 409
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Error 422
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Error 500
+      security:
+        - sessionBearer: []
+      summary: Verify, replace and return a small idempotent restore receipt
+      tags:
+        - wallet
+      x-stability: stable
+  /api/wallet/restore/parts:
+    post:
+      operationId: wallet.uploadPart
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $schema: https://json-schema.org/draft/2020-12/schema
+              additionalProperties: false
+              properties:
+                checksum:
+                  pattern: ^[a-f0-9]{64}$
+                  type: string
+                part:
+                  maximum: 63
+                  minimum: 0
+                  type: integer
+                payload:
+                  maxLength: 1400000
+                  minLength: 4
+                  pattern: ^[A-Za-z0-9+/]+={0,2}$
+                  type: string
+                total:
+                  exclusiveMinimum: 0
+                  maximum: 64
+                  type: integer
+                transferId:
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                  type: string
+              required:
+                - transferId
+                - checksum
+                - total
+                - part
+                - payload
+              type: object
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $schema: https://json-schema.org/draft/2020-12/schema
+                    additionalProperties: false
+                    properties:
+                      part:
+                        maximum: 63
+                        minimum: 0
+                        type: integer
+                      transferId:
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        type: string
+                    required:
+                      - transferId
+                      - part
+                    type: object
+                  error:
+                    type: "null"
+                required:
+                  - data
+                  - error
+                type: object
+          description: Success
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Error 400
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Error 401
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Error 409
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Error 422
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Error 500
+      security:
+        - sessionBearer: []
+      summary: Stage an encrypted restore part for this session
       tags:
         - wallet
       x-stability: stable

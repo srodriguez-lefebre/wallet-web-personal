@@ -71,6 +71,7 @@ export async function getWalletDataset(
   options: {
     recordsOverride?: WalletRecord[];
     includeArchived?: boolean;
+    consistent?: boolean;
   } = {},
 ): Promise<WalletDataset> {
   const includeCardMailSettings = options.includeArchived && (await cardMailSettingsAvailable(db));
@@ -105,7 +106,7 @@ export async function getWalletDataset(
     cardMailSettingsRows,
   } = await namedBatch(db, {
     isolation: db.execute(
-      sql`SET TRANSACTION ISOLATION LEVEL ${sql.raw(options.includeArchived ? "REPEATABLE READ" : "READ COMMITTED")}`,
+      sql`SET TRANSACTION ISOLATION LEVEL ${sql.raw(options.includeArchived || options.consistent ? "REPEATABLE READ" : "READ COMMITTED")}`,
     ),
     settingsRows: db.select().from(settings).limit(1),
     accountRows: db
@@ -135,7 +136,14 @@ export async function getWalletDataset(
       .select()
       .from(creditCardStatements)
       .orderBy(desc(creditCardStatements.cycleEnd)),
-    creditCardAllocationRows: db.select().from(creditCardPaymentAllocations),
+    creditCardAllocationRows: db
+      .select()
+      .from(creditCardPaymentAllocations)
+      .where(
+        options.includeArchived
+          ? undefined
+          : sql`exists(select 1 from credit_card_payments p where p.id=${creditCardPaymentAllocations.paymentId} AND p.deleted_at IS NULL)`,
+      ),
     recordRows: options.recordsOverride
       ? db
           .select()

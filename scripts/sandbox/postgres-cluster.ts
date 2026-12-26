@@ -35,7 +35,9 @@ async function startCluster() {
     // This cluster is disposable and rebuilt from migrations on every test run.
     // Avoid initdb's disk sync (slow on Windows); durability is not under test.
     initdbFlags: ["--no-sync", "--encoding=UTF8"],
-    postgresFlags: ["-h", config.host],
+    // Database creation and removal force checkpoints. No data survives this
+    // isolated test process. Avoid flushing every disposable clone to disk.
+    postgresFlags: ["-h", config.host, "-F", "-c", "synchronous_commit=off"],
     onLog: () => {},
     onError: () => {},
   });

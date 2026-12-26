@@ -56,7 +56,7 @@ export async function getCardStatementAgenda(db: Db, query: CardAgendaQuery, now
     LEFT JOIN statement_payments p ON p.credit_card_id=s.credit_card_id AND p.statement_id=s.id
     WHERE s.closed_at<=${now.toISOString()}::timestamptz
   ) SELECT coalesce(jsonb_agg(jsonb_build_object(
-    'card',jsonb_strip_nulls(jsonb_build_object('id',c.id,'name',c.name,'issuer',c.issuer,'lastFour',c.last_four,'creditLimit',c.credit_limit,'limitCurrency',c.limit_currency,'closingDay',c.closing_day,'dueDay',c.due_day,'color',c.color,'icon',c.icon,'isActive',c.is_active AND c.deleted_at IS NULL,'note',c.note)),
+    'card',jsonb_strip_nulls(jsonb_build_object('id',c.id,'name',c.name,'issuer',c.issuer,'lastFour',c.last_four,'creditLimit',c.credit_limit,'limitCurrency',c.limit_currency,'billingTimeZone',c.billing_time_zone,'closingDay',c.closing_day,'dueDay',c.due_day,'color',c.color,'icon',c.icon,'isActive',c.is_active AND c.deleted_at IS NULL,'note',c.note)),
     'statement',jsonb_strip_nulls(jsonb_build_object('id',b.id,'creditCardId',b.credit_card_id,'cycleStart',${iso(sql`b.cycle_start`)},'cycleEnd',${iso(sql`b.cycle_end`)},'dueAt',${iso(sql`b.due_at`)},'status',b.status,'closedAt',${iso(sql`b.closed_at`)},'paidAt',${iso(sql`b.paid_at`)})),
     'totalAmountInLimitCurrency',b.total,'paidAmountInLimitCurrency',b.paid,'dueAmountInLimitCurrency',greatest(0,b.total-b.paid),
     'currencyBreakdown',coalesce((SELECT jsonb_agg(jsonb_build_object('currency',currency,'amount',amount) ORDER BY currency) FROM breakdown d WHERE d.credit_card_id=b.credit_card_id AND d.statement_id=b.id),'[]'::jsonb),

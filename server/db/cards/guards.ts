@@ -26,6 +26,12 @@ export function creditCardRecordGuard(
     db,
     sql`(
       ${input.kind} = 'purchase' AND ${input.originalRecordId ?? null}::uuid IS NULL
+      AND NOT EXISTS(SELECT 1 FROM credit_cards c WHERE c.id=${creditCardId}::uuid
+         AND c.limit_currency=${input.currency} AND ${toNumeric(input.exchangeRateToLimitCurrency)}::numeric <> 1)
+      AND NOT EXISTS(SELECT 1 FROM accounts bank JOIN credit_cards c ON c.id=${creditCardId}::uuid
+        WHERE bank.id=${input.accountId ?? null}::uuid AND ${input.accountImpactAtCreation}
+        AND ((bank.currency=${input.currency} AND ${toNumeric(input.accountAmount ?? input.amount)}::numeric <> ${toNumeric(input.amount)}::numeric)
+          OR (bank.currency=c.limit_currency AND ${toNumeric(input.accountAmount ?? input.amount)}::numeric <> ${toNumeric(input.amountInLimitCurrency)}::numeric)))
       AND round(${toNumeric(input.amountInLimitCurrency)}::numeric, 2) = round(${toNumeric(input.amount)}::numeric * ${toNumeric(input.exchangeRateToLimitCurrency)}::numeric, 2)
       AND NOT EXISTS (
         SELECT 1 FROM credit_card_records p WHERE p.id = ${recordId ?? null}::uuid

@@ -4,6 +4,7 @@ import { Download, Upload } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { formatMoney } from "@shared/money";
 import { recordsForDateRange } from "@shared/dates";
+import { backupBytesLimit } from "@shared/backup-contract";
 import { walletBackupSchema } from "@shared/schemas";
 
 import type { WalletBackup } from "@shared/types";
@@ -42,9 +43,8 @@ export function ImportsView() {
   const {
     dataset,
     importRecords,
-    getCompleteDataset,
-    getBackupDataset,
-    restoreBackup,
+    getPortableSnapshot,
+    restorePortableBackup,
     selectedDateRange,
     selectedPeriodMode,
     clearRecordFilters,
@@ -137,15 +137,12 @@ export function ImportsView() {
 
   async function exportData(format: "json" | "csv" | "period") {
     await action(async () => {
-      const complete = format === "json" ? await getBackupDataset() : await getCompleteDataset();
+      const snapshot = await getPortableSnapshot(format === "json" ? "backup" : "active");
+      const complete = snapshot.data;
       if (format === "json") {
         const requestedAt = new Date();
-        downloadText(
-          backupFilename(requestedAt),
-          JSON.stringify(complete, null, 2),
-          "application/json",
-        );
-        setReceipt(rememberBackupExport(complete, requestedAt));
+        downloadText(backupFilename(requestedAt), snapshot.text, "application/json");
+        setReceipt(rememberBackupExport(complete, requestedAt, snapshot));
       } else {
         const records =
           format === "period" && selectedPeriodMode !== "all"
@@ -165,7 +162,7 @@ export function ImportsView() {
   async function handleImport(event: FormEvent) {
     event.preventDefault();
     await action(async () => {
-      const complete = await getCompleteDataset();
+      const complete = (await getPortableSnapshot("active")).data;
       const rows = prepareCsvRecords(
         csv,
         complete,
@@ -188,9 +185,12 @@ export function ImportsView() {
     setConfirmed(false);
     if (!file) return;
     await action(async () => {
+      if (file.size > backupBytesLimit) throw Error("Maximum backup size is 32 MiB.");
       const parsed = walletBackupSchema.parse(JSON.parse(await file.text()));
       setBackup(parsed);
-      setMessage("Backup validated. Review its contents and confirm replacement below.");
+      setMessage(
+        `Backup validated · ${(file.size / 1024).toFixed(2)} KiB. Review the contents before replacing this wallet.`,
+      );
     }, "Validate backup");
   }
 
@@ -216,13 +216,39 @@ export function ImportsView() {
           Selected period CSV
         </Button>
       </PageHeader>
-      <p className="mb-4 text-sm text-muted-foreground">
-        {receipt
-          ? `Last JSON export requested: ${new Date(receipt.requestedAt).toLocaleString("es-UY")} · ${receipt.records} records · ${receipt.cardRecords} card records. Verify the downloaded file before relying on it.`
-          : "No JSON export recorded in this browser."}
-      </p>
+      <section className="mb-5 rounded-xl border bg-card p-4 text-sm" aria-label="Last backup">
+        {receipt ? (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-semibold">
+                {receipt.checksum ? "Verified JSON export" : "JSON export requested"}
+              </span>
+              <time dateTime={receipt.requestedAt} className="text-muted-foreground">
+                {new Date(receipt.requestedAt).toLocaleString("es-UY")}
+              </time>
+            </div>
+            <p className="mt-1 text-muted-foreground">
+              {receipt.records} records · {receipt.cardRecords} card records
+              {receipt.bytes ? ` · ${(receipt.bytes / 1024).toFixed(2)} KiB` : ""}
+            </p>
+            {receipt.checksum ? (
+              <details className="mt-2">
+                <summary className="cursor-pointer text-primary">File checksum</summary>
+                <p className="mt-2 text-muted-foreground">
+                  SHA-256 was verified before download. Keep a private copy of the file.
+                </p>
+                <code className="break-all text-xs">{receipt.checksum}</code>
+              </details>
+            ) : null}
+          </>
+        ) : (
+          "No JSON export recorded in this browser."
+        )}
+      </section>
       <DataHealthPanel
-        getSnapshot={getBackupDataset}
+        getSnapshot={async () =>
+          walletBackupSchema.parse((await getPortableSnapshot("backup")).data)
+        }
         onReview={() => openRecords(true)}
         onRecords={() => openRecords()}
         onCards={() => {
@@ -393,10 +419,12 @@ export function ImportsView() {
                 disabled={busy || !confirmed}
                 onClick={() =>
                   void action(async () => {
-                    await restoreBackup(backup);
+                    const result = await restorePortableBackup(backup);
                     setBackup(null);
                     setConfirmed(false);
-                    setMessage("Backup restored and canonical wallet reloaded.");
+                    setMessage(
+                      `Restored and verified · ${result.records} records · ${result.cardRecords} card records · ${result.accounts} accounts · ${result.checksum.slice(0, 12)}`,
+                    );
                   }, "Restore backup")
                 }
               >

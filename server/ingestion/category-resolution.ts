@@ -9,6 +9,7 @@ import {
   merchants,
   records,
   merchantCategoryRules,
+  settings,
 } from "../db/schema.js";
 import { normalizeMerchantTerm, pickLongestMerchantMatch } from "./normalization.js";
 import { matchingMerchantTerms } from "./merchant-rules.js";
@@ -300,5 +301,9 @@ export async function completeCategoryResolution(
 
 export async function resolveCategory(db: DbClient, merchantRaw: string, useCorrections = true) {
   const lookup = await resolveCategoryRules(db, merchantRaw, useCorrections);
-  return completeCategoryResolution(db, lookup, merchantRaw);
+  const [policy] = await db
+    .select({ local: settings.localClassificationOnly })
+    .from(settings)
+    .limit(1);
+  return completeCategoryResolution(db, lookup, merchantRaw, !policy?.local);
 }

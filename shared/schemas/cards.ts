@@ -10,7 +10,9 @@ import {
   id,
 } from "./common.js";
 
+export const billingZoneSchema = z.enum(["UTC", "America/Montevideo"]);
 export const creditCardSchema = z.object({
+  billingTimeZone: billingZoneSchema.optional(),
   name: z.string().min(1),
   issuer: z.string().min(1),
   lastFour: z.string().regex(/^\d{4}$/, "Last four must contain exactly four digits"),
@@ -87,6 +89,7 @@ export const creditCardRecordSchema = z
   });
 
 export const creditCardPatchSchema = nonEmptyPatch({
+  billingTimeZone: billingZoneSchema.optional(),
   name: z.string().min(1).optional(),
   issuer: z.string().min(1).optional(),
   lastFour: z
@@ -151,6 +154,9 @@ export const installmentSchema = z.object({
   close: instantSchema,
   due: instantSchema,
   deferred: z.boolean(),
+  closingDay: z.number().int().min(1).max(31).optional(),
+  dueDay: z.number().int().min(1).max(31).optional(),
+  billingTimeZone: billingZoneSchema.optional(),
 });
 export type CardInstallment = z.infer<typeof installmentSchema>;
 export const cardRecordResponseSchema = creditCardRecordSchema.safeExtend({

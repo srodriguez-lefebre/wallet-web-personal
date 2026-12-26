@@ -1,17 +1,49 @@
 import type { OperationResponse } from "@shared/api-contract";
 import type { WalletReference } from "@shared/reference-contract";
-import type { WalletRecord } from "@shared/types";
+import type { WalletRecord, WalletBackup } from "@shared/types";
 import type { ClientInput, WalletClient } from "./api-client";
 import type { WalletMutations } from "./mutations";
 
 import { importRecordBatches } from "@/lib/record-import";
 import { createDebtPayment, createDebtSettlement } from "@/lib/debt-settlement";
 
+function reservationAction<Body extends { idempotencyKey?: string; createdAt?: string }>(
+  write: (input: { body: Body }) => Promise<unknown>,
+) {
+  const requests = new Map<string, Body>();
+  const pending = new Map<string, Promise<void>>();
+  return (body: Body) => {
+    const fingerprint = JSON.stringify({ ...body, createdAt: body.createdAt?.slice(0, 10) });
+    const current = pending.get(fingerprint);
+    if (current) return current;
+    const request = requests.get(fingerprint) ?? {
+      ...body,
+      idempotencyKey: body.idempotencyKey ?? crypto.randomUUID(),
+    };
+    requests.set(fingerprint, request);
+    const result = write({ body: request })
+      .then(
+        () => {
+          requests.delete(fingerprint);
+        },
+        (error: unknown) => {
+          if (error && typeof error === "object" && "status" in error && Number(error.status) < 500)
+            requests.delete(fingerprint);
+          throw error;
+        },
+      )
+      .finally(() => pending.delete(fingerprint));
+    pending.set(fingerprint, result);
+    return result;
+  };
+}
 // WalletMutations is owned by SessionQueries. Weak keys release retry payloads
 // with that session, while separate facade consumers share the same identity.
 const debtActions = new WeakMap<
   WalletMutations,
   {
+    addGoalReservation: (body: Body<"goalReservations.create">) => Promise<void>;
+    releaseGoalReservation: (body: Body<"goalReservations.release">) => Promise<void>;
     settleDebt: ReturnType<typeof createDebtSettlement>;
     recordDebtPayment: ReturnType<typeof createDebtPayment>;
   }
@@ -61,6 +93,12 @@ export function createWalletActions(
   let payments = debtActions.get(mutations);
   if (!payments) {
     payments = {
+      addGoalReservation: reservationAction<Body<"goalReservations.create">>(
+        mutations["goalReservations.create"],
+      ),
+      releaseGoalReservation: reservationAction<Body<"goalReservations.release">>(
+        mutations["goalReservations.release"],
+      ),
       settleDebt: createDebtSettlement(mutations["debts.pay"]),
       recordDebtPayment: createDebtPayment(mutations["debts.pay"]),
     };
@@ -103,9 +141,25 @@ export function createWalletActions(
       ];
     }),
   ) as unknown as CrudActions;
+  const getPortableSnapshot = async <Scope extends "active" | "backup">(scope: Scope) => {
+    await options.waitForWrites();
+    const { downloadSnapshot } = await import("./backup-transfer");
+    return downloadSnapshot(client, scope, options.signal);
+  };
   const getCompleteDataset = async () => {
     await options.waitForWrites();
-    return client["wallet.get"]({ signal: options.signal });
+    try {
+      return await client["wallet.get"]({ signal: options.signal });
+    } catch (error) {
+      if (
+        !error ||
+        typeof error !== "object" ||
+        !("status" in error) ||
+        ![413, 500, 502, 504].includes(Number(error.status))
+      )
+        throw error;
+      return (await getPortableSnapshot("active")).data;
+    }
   };
   const getBackupDataset = async () => {
     await options.waitForWrites();
@@ -116,6 +170,12 @@ export function createWalletActions(
     ...payments,
     getCompleteDataset,
     getBackupDataset,
+    getPortableSnapshot,
+    restorePortableBackup: async (body: WalletBackup) => {
+      await options.waitForWrites();
+      const { restoreSnapshot } = await import("./backup-transfer");
+      return restoreSnapshot(mutations, body, options.signal);
+    },
     restoreBackup: async (body: Body<"wallet.restore">) => {
       await mutations["wallet.restore"]({ body });
     },
@@ -160,14 +220,8 @@ export function createWalletActions(
     ) => {
       await mutations["cardStatements.pay"]({ params: { id, statementId }, body });
     },
-    addGoalReservation: async (body: Body<"goalReservations.create">) => {
-      await mutations["goalReservations.create"]({ body });
-    },
     deleteGoalReservation: async (id: string) => {
       await mutations["goalReservations.delete"]({ params: { id } });
-    },
-    releaseGoalReservation: async (body: Body<"goalReservations.release">) => {
-      await mutations["goalReservations.release"]({ body });
     },
     toggleAccountVisibility: async (id: string) => {
       const account = options.getReference().accounts.find((value) => value.id === id);

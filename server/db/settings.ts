@@ -17,6 +17,7 @@ export async function getSettings(db: Db) {
 function settingsValues(input: WalletSettings) {
   return {
     primaryCurrency: input.primaryCurrency,
+    localClassificationOnly: input.localClassificationOnly,
     primaryAccountId: input.primaryAccountId ?? null,
     theme: input.theme,
     defaultDashboardPreset: input.defaultDashboardPreset,
@@ -80,6 +81,7 @@ export async function patchSettings(db: Db, input: SettingsPatch) {
   }
   for (const key of [
     "primaryCurrency",
+    "localClassificationOnly",
     "theme",
     "defaultDashboardPreset",
     "locale",

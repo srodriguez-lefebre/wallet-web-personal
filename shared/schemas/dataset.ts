@@ -225,7 +225,7 @@ export const walletBackupSchema = walletDatasetSchema
         reference("accounts", record[key], ["records", index, key]);
       reference("categories", record.categoryId, ["records", index, "categoryId"]);
       reference("creditCards", record.creditCardId, ["records", index, "creditCardId"]);
-      // Historical debt IDs can outlive deleted debt metadata; records.debt_id has no FK.
+      // Pre-FK backups may contain historical identifiers. Restore keeps them as provenance.
       record.tagIds.forEach((value) => reference("tags", value, ["records", index, "tagIds"]));
       record.goalAssociations.forEach((value) =>
         reference("goals", value.goalId, ["records", index, "goalAssociations"]),

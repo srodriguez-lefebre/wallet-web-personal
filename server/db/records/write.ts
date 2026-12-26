@@ -6,7 +6,8 @@ import { categoryReferenceQueries, rejectUnavailableCategories } from "../catego
 import { cardStatementSyncQueries } from "../cards/cycles.js";
 import { isReviewCategory, splitImportNote } from "../../../shared/record-review.js";
 import { isFinancialRecord } from "../../../shared/record-status.js";
-import { type RecordPatch, recordSchema } from "../../../shared/schemas.js";
+import { type RecordPatch } from "../../../shared/schemas.js";
+import { resolvedRecordSchema } from "../../../shared/schemas/records.js";
 import { conflictError, validationError } from "../../api/errors.js";
 import {
   assertGenericCardRecord,
@@ -36,12 +37,12 @@ import {
   recordGoalWriteQueries,
   resolveGoalAssociations,
 } from "./goal-links.js";
-import { normalizeRecordMoneyPatch } from "./money-patch.js";
+import { normalizeRecordMoneyPatch, resolveRecordRates } from "./money-patch.js";
 
 import type { RecordGoalAssociation, WalletRecord } from "../../../shared/types.js";
-import type { Db, NewRecord, ReservationMovementWrite } from "../input-types.js";
+import type { Db, NewRecord, RecordDraft, ReservationMovementWrite } from "../input-types.js";
 
-export async function createRecord(db: Db, input: NewRecord) {
+export async function createRecord(db: Db, input: RecordDraft) {
   const [record] = await createRecordsBulk(db, [input]);
   if (!record) throw new Error("Database mutation returned no record");
   return record;
@@ -77,8 +78,9 @@ function recordInsertValues(id: string, input: NewRecord, warnings: string[]) {
   };
 }
 
-export async function createRecordsBulk(db: Db, inputs: NewRecord[], importIds?: string[]) {
-  if (!inputs.length) return [];
+export async function createRecordsBulk(db: Db, drafts: RecordDraft[], importIds?: string[]) {
+  if (!drafts.length) return [];
+  const inputs = await resolveRecordRates(db, drafts);
   inputs.forEach(assertGenericCardRecord);
   if (inputs.some((input) => input.debtId))
     throw validationError(
@@ -202,7 +204,10 @@ export async function updateRecord(db: Db, id: string, input: RecordPatch) {
   ) {
     throw conflictError("This record changed. Reload it before trying again.");
   }
-  if (input.debtId !== undefined && (input.debtId ?? null) !== existingRecord.debtId) {
+  if (
+    input.debtId !== undefined &&
+    (input.debtId ?? null) !== (existingRecord.debtId ?? existingRecord.legacyDebtId)
+  ) {
     throw validationError(
       "A record's debt association cannot be added, removed, or changed. Use the debt payment action.",
     );
@@ -213,7 +218,7 @@ export async function updateRecord(db: Db, id: string, input: RecordPatch) {
     { [id]: groupGoalAssociations(existingGoalRows)[id] ?? [] },
   );
   input = await normalizeRecordMoneyPatch(db, current, input);
-  const merged = recordSchema.parse({
+  const merged = resolvedRecordSchema.parse({
     ...current,
     ...input,
     creditCardId: hasOwn(input, "creditCardId")
@@ -308,7 +313,7 @@ export async function updateRecord(db: Db, id: string, input: RecordPatch) {
   if (hasOwn(input, "occurredAt")) recordValues.occurredAt = new Date(merged.occurredAt);
   if (hasOwn(input, "note")) recordValues.note = merged.note ?? null;
   if (hasOwn(input, "isFixed")) recordValues.isFixed = merged.isFixed ?? false;
-  if (hasOwn(input, "debtId")) recordValues.debtId = merged.debtId ?? null;
+  // Debt references are immutable, including pre-FK identifiers restored as history.
   const sideQueries = [];
   if (linked?.installment) {
     assertLinkedRefundMetadata(current, merged);
@@ -342,7 +347,8 @@ export async function updateRecord(db: Db, id: string, input: RecordPatch) {
       creditCardId: merged.creditCardId,
       walletRecordId: id,
       statementId:
-        hasOwn(input, "occurredAt") || hasOwn(input, "creditCardId")
+        Date.parse(merged.occurredAt) !== existingRecord.occurredAt.getTime() ||
+        merged.creditCardId !== current.creditCardId
           ? null
           : (linked?.statementId ?? null),
       kind: "purchase",

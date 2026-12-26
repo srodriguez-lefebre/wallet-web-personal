@@ -39,7 +39,7 @@ export const recordSchema = z
     goalAssociations: z.array(recordGoalAssociationSchema).default([]),
     paymentType: paymentTypeSchema,
     paymentStatus: paymentStatusSchema,
-    exchangeRateToPrimary: z.number().nonnegative().default(1),
+    exchangeRateToPrimary: z.number().nonnegative().optional(),
     amountInLimitCurrency: positiveMoneySchema.optional(),
     exchangeRateToLimitCurrency: z.number().positive().optional(),
     occurredAt: instantSchema,
@@ -138,6 +138,10 @@ export const recordSchema = z
     }
   });
 
+export const resolvedRecordSchema = recordSchema.safeExtend({
+  exchangeRateToPrimary: z.number().nonnegative(),
+});
+
 // Creation is narrower than durable history: refunds require their original
 // purchase and are created by the dedicated Cards action.
 export const recordCreateSchema = recordSchema.superRefine((value, context) => {
@@ -224,7 +228,7 @@ export const recordImportSchema = z
 
 // Read contracts preserve legacy history, including uncategorized records. Creation rules remain stricter.
 export const walletRecordResponseSchema = z.object({
-  ...recordSchema.shape,
+  ...resolvedRecordSchema.shape,
   ...id,
   createdAt: instantSchema.optional(),
   updatedAt: instantSchema.optional(),

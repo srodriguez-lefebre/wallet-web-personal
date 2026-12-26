@@ -29,6 +29,14 @@ export function translateDatabaseError(error: unknown, operation: "write" | "del
       : referenceNotFoundError();
   }
   if (details.code === "22P02") return validationError("Invalid identifier");
+  if (details.constraint === "debt_payment_identity")
+    return conflictError("A debt with payments must keep its original currency and direction.");
+  if (details.constraint === "paid_purchase_locked")
+    return conflictError(
+      "This purchase has payments. Void the payment or record a refund before changing the amount.",
+    );
+  if (details.constraint === "same_currency_amount")
+    return validationError("The account and transaction amounts must match in the same currency.");
   if (details.constraint === "card_installment_locked")
     return conflictError("Remove installments before changing this purchase");
   if (details.code === "23514")

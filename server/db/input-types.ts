@@ -29,6 +29,9 @@ export type NewCategory = Omit<Category, "id">;
 export type NewTag = Omit<Tag, "id">;
 
 export type NewRecord = Omit<WalletRecord, "id">;
+export type RecordDraft = Omit<NewRecord, "exchangeRateToPrimary"> & {
+  exchangeRateToPrimary?: number;
+};
 
 export type NewCreditCard = Omit<CreditCard, "id">;
 
@@ -41,7 +44,7 @@ export type NewCreditCardRecord = Omit<
 
 export type NewGoal = Omit<Goal, "id" | "tagIds">;
 
-export type NewGoalReservation = Omit<GoalReservation, "id">;
+export type NewGoalReservation = Omit<GoalReservation, "id"> & { idempotencyKey?: string };
 
 export type ReservationMovementWrite = Omit<
   typeof goalReservationMovements.$inferInsert,

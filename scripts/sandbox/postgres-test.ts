@@ -9,13 +9,30 @@ import { LOCAL_DATABASE_URL } from "./database.js";
 import { trackPoolShutdown } from "./postgres-pool.js";
 
 /** Real independent connections, with the same Neon HTTP batch protocol as production. */
-export async function createPostgresTestDatabase() {
+export async function createPostgresTestDatabase(options: { empty?: boolean } = {}) {
   const config = inject("walletPostgres");
   if (!config) throw new Error("PostgreSQL globalSetup is missing");
   const database = `wallet_test_${randomUUID().replaceAll("-", "")}`;
   const admin = new Pool({ ...config, database: "postgres" });
   const closeAdmin = trackPoolShutdown(admin);
-  await admin.query(`CREATE DATABASE "${database}" TEMPLATE wallet_template`);
+  const start = performance.now();
+  const trace = (event: string, started: number, detail: Record<string, number> = {}) => {
+    const elapsedMs = Math.round(performance.now() - started);
+    if (process.env.WALLET_TEST_PROFILE === "1" || elapsedMs >= 4000)
+      console.warn(
+        "[postgres]",
+        JSON.stringify({ event, worker: process.env.VITEST_POOL_ID, elapsedMs, ...detail }),
+      );
+  };
+  try {
+    await admin.query(
+      `CREATE DATABASE "${database}" TEMPLATE ${options.empty ? "template0" : "wallet_template"}`,
+    );
+  } catch (error) {
+    await closeAdmin();
+    throw error;
+  }
+  trace("create", start);
   const pool = new Pool({ ...config, database, max: 8 });
   const closePool = trackPoolShutdown(pool);
   const previousUrl = process.env.DATABASE_URL;
@@ -90,11 +107,21 @@ export async function createPostgresTestDatabase() {
       neonConfig.fetchEndpoint = previousEndpoint;
       if (previousUrl === undefined) delete process.env.DATABASE_URL;
       else process.env.DATABASE_URL = previousUrl;
-      await closePool();
+      const closeStarted = performance.now();
+      const counts = {
+        clients: pool.totalCount,
+        active: pool.totalCount - pool.idleCount,
+        waiting: pool.waitingCount,
+      };
       try {
+        await closePool();
+        trace("drain", closeStarted, counts);
+        const dropStarted = performance.now();
         await admin.query(`DROP DATABASE "${database}"`);
+        trace("drop", dropStarted, counts);
       } finally {
         await closeAdmin();
+        trace("close", closeStarted, counts);
       }
     },
   };

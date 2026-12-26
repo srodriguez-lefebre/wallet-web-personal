@@ -5,8 +5,9 @@ import { type DbClient } from "./client.js";
 import { createRecordsBulk, getWalletDataset } from "./index.js";
 import { isPgError } from "./pg-error.js";
 import { records } from "./schema.js";
+import { resolveRecordRates } from "./records/money-patch.js";
 
-import type { WalletRecord } from "../../shared/types.js";
+import type { RecordDraft } from "./input-types.js";
 function importId(fingerprint: string) {
   const bytes = createHash("sha256")
     .update(`wallet-import-v1:${fingerprint}`)
@@ -18,7 +19,8 @@ function importId(fingerprint: string) {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 /** Durable identities serialize competing copies; failed batches leave no orphan side effects. */
-export async function importWalletRecords(db: DbClient, inputs: Omit<WalletRecord, "id">[]) {
+export async function importWalletRecords(db: DbClient, drafts: RecordDraft[]) {
+  const inputs = await resolveRecordRates(db, drafts);
   for (let attempt = 0; attempt < 4; attempt++) {
     const [dataset, persistedRecords] = await Promise.all([
       getWalletDataset(db),

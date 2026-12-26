@@ -357,6 +357,28 @@ test("wallet roundtrip retains legacy goal tag mappings", async () => {
   expect((await getWalletDataset(createDb())).goals[0]!.tagIds).toEqual([tagId]);
   expect((await updateGoal(createDb(), goalId, { name: "Updated" }))?.tagIds).toEqual([tagId]);
 });
+test("manual reservations retain retry identity after release", async () => {
+  const db = createDb();
+  const body = {
+    goalId,
+    accountId,
+    amount: 42,
+    currency: "UYU" as const,
+    createdAt: date,
+    idempotencyKey: randomUUID(),
+  };
+  const original = await createGoalReservation(db, body);
+  expect(await createGoalReservation(db, body)).toEqual(original);
+  await expect(createGoalReservation(db, { ...body, amount: 60 })).rejects.toThrow(/different/);
+  const release = { goalId, accountId, amount: 5, idempotencyKey: randomUUID() };
+  const first = await releaseGoalReservation(db, release);
+  expect(await releaseGoalReservation(db, release)).toEqual(first);
+  await deleteGoalReservation(db, original.id);
+  await expect(createGoalReservation(db, body)).rejects.toThrow(/released/);
+  await reserve();
+  expect(await deleteGoalReservation(db, original.id)).toBe(false);
+  expect((await getWalletDataset(db)).goalReservations[0]?.amount).toBe(100);
+});
 test("full release racing a consumption preserves a nonnegative ledger", async () => {
   const reserved = await reserve();
   await Promise.all([

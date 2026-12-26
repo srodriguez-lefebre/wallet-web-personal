@@ -197,6 +197,14 @@ test("Uber Eats also overrides a broad legacy mixed-case Uber alias", async () =
   await processMailIngestion(createDb(), input("UBER EATS MONTE"));
   expect((await stored()).record.category_id).toBe(foodId);
 });
+test("local-only classification keeps ambiguous merchants in review without contacting a model", async () => {
+  await patchSettings(createDb(), { localClassificationOnly: true });
+  expect((await processMailIngestion(createDb(), input("Unlisted stationery"))).status).toBe(
+    "needs_review",
+  );
+  expect((await stored()).metadata.classification).toMatchObject({ source: "fallback" });
+  expect(classification.inferCategoryWithOpenAi).not.toHaveBeenCalled();
+});
 test("a rule pointing at Unknown expense still falls through to GPT", async () => {
   await rule("Shop", unknownId);
   vi.mocked(classification.inferCategoryWithOpenAi).mockResolvedValue({

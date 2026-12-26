@@ -132,6 +132,7 @@ export async function getWalletReference(
   );
   return walletReferenceSchema.parse({
     settings: mapSettings(rows.settings[0]),
+    classificationConfigured: Boolean(process.env.OPENAI_API_KEY),
     accounts: rows.accounts.map(mapAccount),
     categories: categoryModels,
     merchantCorrections: Array.from(

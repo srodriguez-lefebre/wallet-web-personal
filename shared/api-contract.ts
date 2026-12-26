@@ -1,5 +1,13 @@
 import { z, type ZodType } from "zod";
 
+import {
+  backupRequest,
+  backupPart,
+  uploadPart,
+  uploadReceipt,
+  commitRequest,
+  restoreReceipt,
+} from "./backup-contract.js";
 import { analyticsQuerySchema, analyticsSummarySchema } from "./analytics-contract.js";
 import {
   cardAgendaQuerySchema,
@@ -152,6 +160,9 @@ const specialResponses = {
   "wallet.get": walletDatasetSchema,
   "wallet.restore": walletDatasetSchema,
   "wallet.backup": walletBackupSchema,
+  "wallet.exportPart": backupPart,
+  "wallet.uploadPart": uploadReceipt,
+  "wallet.commitRestore": restoreReceipt,
   "wallet.bootstrap": z.object({
     dataset: walletDatasetSchema,
     recordsPage: pagination,
@@ -361,6 +372,39 @@ export const apiOperations = [
     successStatus: 200,
     errors: [400, 401, 404, 500],
     summary: "Delete a template while preserving movements",
+  }),
+  op({
+    operationId: "wallet.exportPart",
+    method: "GET",
+    path: "/api/wallet/export",
+    auth: "session",
+    stability: "stable",
+    query: backupRequest,
+    successStatus: 200,
+    errors: [400, 401, 409, 422, 500],
+    summary: "Read one compressed part of a consistent snapshot, pinned to a checksum",
+  }),
+  op({
+    operationId: "wallet.uploadPart",
+    method: "POST",
+    path: "/api/wallet/restore/parts",
+    auth: "session",
+    stability: "stable",
+    body: uploadPart,
+    successStatus: 200,
+    errors: [400, 401, 409, 422, 500],
+    summary: "Stage an encrypted restore part for this session",
+  }),
+  op({
+    operationId: "wallet.commitRestore",
+    method: "POST",
+    path: "/api/wallet/restore/commit",
+    auth: "session",
+    stability: "stable",
+    body: commitRequest,
+    successStatus: 200,
+    errors: [400, 401, 409, 422, 500],
+    summary: "Verify, replace and return a small idempotent restore receipt",
   }),
   op({
     operationId: "wallet.backup",
@@ -1110,7 +1154,7 @@ export const apiOperations = [
     path: "/api/goal-reservations",
     auth: "session",
     stability: "stable",
-    body: goalReservationSchema,
+    body: goalReservationSchema.extend({ idempotencyKey: uuidSchema.optional() }),
     successStatus: 201,
     errors: [400, 401, 409, 500],
     summary: "Reserve account funds for a goal",

@@ -23,6 +23,22 @@ function response(body: unknown, status = 200) {
     headers: { "x-request-id": "req-test" },
   });
 }
+test("omits personal and banking references and skips a descriptor without words", async () => {
+  await inferCategoryWithOpenAi("**** 0376 +598 099 111 222", categories);
+  expect(fetchMock).not.toHaveBeenCalled();
+  fetchMock.mockResolvedValue(
+    response({
+      status: "completed",
+      output_text: '{"decision":"review","categoryId":null,"reason":"ambiguous"}',
+    }),
+  );
+  await inferCategoryWithOpenAi(
+    "Café del Sur ref: AB123456 cliente@example.org **** 0376 +598 099 111 222",
+    categories,
+  );
+  const req = JSON.parse(fetchMock.mock.calls[0]![1].body);
+  expect(JSON.parse(req.input[1].content).descriptor).toBe("Café del Sur");
+});
 test("Luna is the default with explicit non-reasoning and a structured way to request review", async () => {
   vi.stubEnv("OPENAI_MODEL", undefined);
   fetchMock.mockResolvedValue(

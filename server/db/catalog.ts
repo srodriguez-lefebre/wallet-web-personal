@@ -21,8 +21,6 @@ import {
   categories,
   creditCards,
   goals,
-  goalTags,
-  recordTags,
   recordTemplates,
   recurringDebts,
   settings,
@@ -249,15 +247,14 @@ export async function deleteTag(db: Db, id: string) {
     .where(and(eq(tags.id, id), isNull(tags.deletedAt)))
     .limit(1);
   if (!current) return false;
-  const results = await db.batch([
-    db.delete(recordTags).where(eq(recordTags.tagId, id)),
-    db.delete(goalTags).where(eq(goalTags.tagId, id)),
-    db.update(budgets).set({ tagId: null, updatedAt: new Date() }).where(eq(budgets.tagId, id)),
+  // Preserve links to historic records, budget filters and goal tags.
+  const [archived] = await db.batch([
     db
-      .delete(tags)
+      .update(tags)
+      .set({ deletedAt: new Date(), updatedAt: new Date() })
       .where(and(eq(tags.id, id), isNull(tags.deletedAt)))
-      .returning(),
+      .returning({ id: tags.id }),
+    db.update(recordTemplates).set({ tagId: null }).where(eq(recordTemplates.tagId, id)),
   ]);
-  const rows = results[3];
-  return rows.length > 0;
+  return archived.length > 0;
 }

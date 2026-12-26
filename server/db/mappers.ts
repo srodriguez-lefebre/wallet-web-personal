@@ -186,7 +186,7 @@ export function mapRecord(
     importHistory: importHistory.length ? importHistory : undefined,
     merchantCorrection: nullToUndefined(row.merchantCorrection),
     isFixed: row.isFixed,
-    debtId: nullToUndefined(row.debtId),
+    debtId: nullToUndefined(row.debtId ?? row.legacyDebtId),
   };
 }
 
@@ -199,6 +199,7 @@ export function mapCreditCard(row: typeof creditCards.$inferSelect | undefined):
     lastFour: row.lastFour,
     creditLimit: asNumber(row.creditLimit),
     limitCurrency: row.limitCurrency as CreditCard["limitCurrency"],
+    billingTimeZone: row.billingTimeZone,
     closingDay: row.closingDay,
     dueDay: row.dueDay,
     color: row.color,
@@ -398,6 +399,7 @@ export function mapDebt(row: typeof debts.$inferSelect | undefined): Debt {
     note: nullToUndefined(row.note),
     recurringDebtId: nullToUndefined(row.recurringDebtId),
     recurringMonth: nullToUndefined(row.recurringMonth),
+    adjustments: row.adjustments?.length ? row.adjustments : undefined,
   };
 }
 
@@ -441,6 +443,7 @@ export function mapInstallmentPlan(
 
 export function mapSettings(row: typeof settings.$inferSelect | undefined): WalletSettings {
   return {
+    localClassificationOnly: row?.localClassificationOnly ?? false,
     primaryCurrency: (row?.primaryCurrency ?? "UYU") as WalletSettings["primaryCurrency"],
     primaryAccountId: nullToUndefined(row?.primaryAccountId),
     theme: (row?.theme ?? "light") as WalletSettings["theme"],

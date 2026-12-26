@@ -28,6 +28,7 @@ export const walletReferenceSchema = walletDatasetSchema
     installmentPlans: true,
   })
   .extend({
+    classificationConfigured: z.boolean().optional(),
     merchantCorrections: z.array(recordReviewBaselineSchema).default([]),
     debtRecordCounts: z.record(uuidSchema, z.number().int().nonnegative()).default({}),
     recordSummary: z.object({

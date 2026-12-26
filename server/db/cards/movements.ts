@@ -60,6 +60,7 @@ export async function updateCreditCard(db: Db, id: string, input: CreditCardPatc
     "lastFour",
     "limitCurrency",
     "closingDay",
+    "billingTimeZone",
     "dueDay",
     "color",
     "icon",
@@ -324,7 +325,10 @@ export async function updateCreditCardRecord(
     values.accountImpactAtCreation = merged.accountImpactAtCreation;
   if (hasOwn(input, "occurredAt")) values.occurredAt = new Date(merged.occurredAt);
   if (merged.kind !== mapped.kind) throw validationError("Movement kind cannot be changed");
-  const cycleQueries = await creditCardCycleQueries(db, creditCardId, id, merged.occurredAt);
+  const cycleQueries =
+    Date.parse(merged.occurredAt) !== current.occurredAt.getTime()
+      ? await creditCardCycleQueries(db, creditCardId, id, merged.occurredAt)
+      : [];
   const refundBankAmount =
     merged.kind === "refund" && merged.originalRecordId
       ? creditCardBankRefundAmount(merged.originalRecordId, merged.amountInLimitCurrency, id)

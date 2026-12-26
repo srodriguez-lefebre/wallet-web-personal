@@ -240,7 +240,13 @@ export async function processMailIngestion(
     };
     const [duplicate] = await findDuplicate();
     if (duplicate) return await completeDuplicate(duplicate.id);
-    const category = await completeCategoryResolution(db, categoryLookup, merchantRaw, !isTransfer);
+    const [settingsRow] = await db.select().from(settings).limit(1);
+    const category = await completeCategoryResolution(
+      db,
+      categoryLookup,
+      merchantRaw,
+      !isTransfer && !settingsRow?.localClassificationOnly,
+    );
     console.info(
       JSON.stringify({
         event: "mail_category_classification",
@@ -253,7 +259,6 @@ export async function processMailIngestion(
         modelAttempt: category.modelAttempt,
       }),
     );
-    const [settingsRow] = await db.select().from(settings).limit(1);
     const primaryCurrency = (settingsRow?.primaryCurrency ?? "UYU") as CurrencyCode;
     const warnings = routing?.warning ? [routing.warning] : [];
     const conversions = new Map<CurrencyCode, ReturnType<typeof convert>>();

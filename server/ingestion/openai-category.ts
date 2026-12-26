@@ -66,6 +66,23 @@ function extractOutputText(body: unknown) {
     .find((item) => item.type === "output_text")?.text;
 }
 
+// The unmodified value stays local for bank deduplication and merchant rules.
+export function categoryDescriptor(raw: string) {
+  return raw
+    .normalize("NFKC")
+    .replace(/\S+@\S+|https?:\/\/\S+|www\.\S+/gi, " ")
+    .replace(
+      /\b(?:ref(?:erencia)?|auth|autorizaci[oó]n|operaci[oó]n|orden|order|pedido|doc(?:umento)?|tarjeta|card|tel(?:[ée]fono)?|ci|rut)\s*[:#-]?\s*(?=[\w./-]*\d)[\w./-]+/giu,
+      " ",
+    )
+    .replace(/(?:\b[xX*]{2,}|[*#]+)\s*\d+/g, " ")
+    .replace(/\+?(?:\d[\s()./-]*){4,}/g, " ")
+    .replace(/\b(?=[\w-]{7,}\b)(?=[\w-]*\d)[\w-]+\b/gu, " ")
+    .replace(/[\s*#]+/g, " ")
+    .trim()
+    .slice(0, 120);
+}
+
 export async function inferCategoryWithOpenAi(
   merchantRaw: string,
   categories: CategoryOption[],
@@ -93,6 +110,8 @@ export async function inferCategoryWithOpenAi(
   };
   if (!apiKey) return finish("unavailable", "missing_api_key");
   if (!categories.length) return finish("unavailable", "missing_categories");
+  const descriptor = categoryDescriptor(merchantRaw);
+  if (!/\p{L}/u.test(descriptor)) return finish("unavailable", "empty_descriptor");
   const allowedIds = new Set(categories.map((category) => category.id));
   const useNoReasoning = /^(?:gpt-6-luna|gpt-6\.1-terra|gpt-6-sol)(?:-|$)/.test(model);
   const reasoning = useNoReasoning
@@ -117,7 +136,7 @@ export async function inferCategoryWithOpenAi(
           {
             role: "user",
             content: JSON.stringify({
-              descriptor: merchantRaw.normalize("NFKC").replace(/\s+/g, " ").trim(),
+              descriptor,
               categories,
             }),
           },

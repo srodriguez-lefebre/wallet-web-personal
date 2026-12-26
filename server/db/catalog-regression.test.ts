@@ -350,25 +350,28 @@ test("card archive clears its default while retaining purchases and statement hi
     expect.objectContaining({ id: movement.id, amount: 30 }),
   );
 });
-test("tag deletion removes both join tables and budget references without deleting history", async () => {
+test("tag archival preserves records, goals and budget references without making the tag selectable", async () => {
   const record = await repository.createRecord(createDb(), recordInput());
   await repository.createBudget(createDb(), budgetInput());
   await fixture.pool.query("INSERT INTO goal_tags(goal_id,tag_id) VALUES($1,$2)", [goalId, tagId]);
   expect(await repository.deleteTag(createDb(), tagId)).toBe(true);
   expect((await repository.listRecords(createDb())).items).toContainEqual(
-    expect.objectContaining({ id: record.id, tagIds: [], amount: 20 }),
+    expect.objectContaining({ id: record.id, tagIds: [tagId], amount: 20 }),
   );
   expect(
     (await repository.listGoals(createDb())).find((goal) => goal.id === goalId)?.tagIds,
-  ).toEqual([]);
-  expect((await repository.listBudgets(createDb()))[0]?.tagId).toBeUndefined();
+  ).toEqual([tagId]);
+  expect((await repository.listBudgets(createDb()))[0]?.tagId).toBe(tagId);
+  expect(await repository.listTags(createDb())).not.toContainEqual(
+    expect.objectContaining({ id: tagId }),
+  );
   expect(
     (
       await fixture.pool.query(
         "SELECT * FROM record_tags UNION ALL SELECT goal_id,tag_id FROM goal_tags",
       )
     ).rows,
-  ).toHaveLength(0);
+  ).toHaveLength(2);
 });
 test("concurrent settings replacement and partial updates preserve the existing singleton", async () => {
   const initial = await repository.getSettings(createDb());

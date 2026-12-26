@@ -97,6 +97,7 @@ export async function generateDueRecurringDebts(db: Db, currentDate = new Date()
             note: recurringDebts.note,
             recurringDebtId: recurringDebts.id,
             recurringMonth: monthKey.as("recurring_month"),
+            adjustments: sql<[]>`'[]'::jsonb`.as("adjustments"),
           })
           .from(recurringDebts)
           .innerJoin(
@@ -155,21 +156,62 @@ export async function updateDebt(db: Db, id: string, input: DebtPatch) {
   if (hasOwn(input, "note")) values.note = merged.note ?? null;
   if (hasOwn(input, "recurringDebtId")) values.recurringDebtId = merged.recurringDebtId ?? null;
   if (hasOwn(input, "recurringMonth")) values.recurringMonth = merged.recurringMonth ?? null;
+  const adjusting =
+    merged.originalAmount !== mapped.originalAmount ||
+    merged.pendingAmount !== mapped.pendingAmount;
+  const changingIdentity =
+    merged.currency !== mapped.currency || merged.direction !== mapped.direction;
+  if (adjusting || changingIdentity) {
+    const [paid] = await db
+      .select({ id: records.id })
+      .from(records)
+      .where(eq(records.debtId, id))
+      .limit(1);
+    if (paid && changingIdentity)
+      throw conflictError("This debt has payments. Keep its currency and direction.");
+    if (paid && adjusting && !input.adjustmentReason)
+      throw validationError("Enter a reason for changing a debt balance with payment history.");
+    if (adjusting) {
+      values.adjustments = [
+        ...(mapped.adjustments ?? []),
+        {
+          at: new Date().toISOString(),
+          reason: input.adjustmentReason ?? "Opening balance correction",
+          originalBefore: mapped.originalAmount ?? null,
+          originalAfter: merged.originalAmount ?? null,
+          pendingBefore: mapped.pendingAmount ?? null,
+          pendingAfter: merged.pendingAmount ?? null,
+        },
+      ];
+      if (merged.pendingAmount === 0) values.status = "paid";
+      else if (merged.status === "paid") values.status = "active";
+    }
+  }
   const [row] = await writeCategoryReferences(
     db,
     [input.categoryId],
     db
       .update(debts)
       .set(values)
-      .where(and(eq(debts.id, id), isNull(debts.deletedAt)))
+      .where(
+        and(
+          eq(debts.id, id),
+          isNull(debts.deletedAt),
+          sql`date_trunc('milliseconds',updated_at)=${current.updatedAt.toISOString()}::timestamptz
+        AND pending_amount IS NOT DISTINCT FROM ${current.pendingAmount}::numeric
+        AND original_amount IS NOT DISTINCT FROM ${current.originalAmount}::numeric`,
+        ),
+      )
       .returning(),
   );
-  return row ? mapDebt(row) : null;
+  if (!row) throw conflictError("The debt changed. Refresh before saving an adjustment.");
+  return mapDebt(row);
 }
 
 export async function deleteDebt(db: Db, id: string) {
   const rows = await db
-    .delete(debts)
+    .update(debts)
+    .set({ deletedAt: new Date(), updatedAt: new Date() })
     .where(and(eq(debts.id, id), isNull(debts.deletedAt)))
     .returning();
   return rows.length > 0;
@@ -247,7 +289,8 @@ export async function updateRecurringDebt(db: Db, id: string, input: RecurringDe
 
 export async function deleteRecurringDebt(db: Db, id: string) {
   const rows = await db
-    .delete(recurringDebts)
+    .update(recurringDebts)
+    .set({ deletedAt: new Date(), updatedAt: new Date() })
     .where(and(eq(recurringDebts.id, id), isNull(recurringDebts.deletedAt)))
     .returning();
   return rows.length > 0;
@@ -276,6 +319,8 @@ export async function recordDebtPayment(db: Db, id: string, input: DebtPaymentIn
   if (existing) {
     if (existing.requestHash !== requestHash)
       throw conflictError("Idempotency key was already used with another payment");
+    if (existing.deletedAt || existing.paymentStatus === "cancelled")
+      throw conflictError("This debt payment was voided. Use a new payment to pay again.");
     const [debtRow] = await db.select().from(debts).where(eq(debts.id, id)).limit(1);
     return debtRow
       ? { debt: mapDebt(debtRow), record: mapRecord(existing, { [existing.id]: [] }) }
@@ -309,6 +354,12 @@ export async function recordDebtPayment(db: Db, id: string, input: DebtPaymentIn
   if (!debtRow) return null;
   if (!accountRow) throw validationError("Select an active payment account");
   const currency = debtRow.currency as WalletRecord["currency"];
+  if (
+    currency === accountRow.currency &&
+    explicitAccountAmount !== undefined &&
+    explicitAccountAmount !== amount
+  )
+    throw validationError("Payment and debit must match in the same currency");
   const accountRate = await getExchangeRate(
     db,
     currency,
@@ -338,7 +389,7 @@ export async function recordDebtPayment(db: Db, id: string, input: DebtPaymentIn
             status = CASE WHEN pending_amount - ${toNumeric(amount)}::numeric = 0 THEN 'paid'::debt_status ELSE status END,
             account_id = CASE WHEN ${Boolean(input.saveAccountToDebt)} THEN ${input.accountId}::uuid ELSE account_id END
         WHERE id = ${id}::uuid AND deleted_at IS NULL
-          AND pending_amount IS NOT NULL
+          AND currency=${currency} AND direction=${debtRow.direction} AND pending_amount IS NOT NULL
           AND pending_amount >= ${toNumeric(amount)}::numeric
           AND status <> 'paid'::debt_status
         RETURNING *
@@ -374,6 +425,8 @@ export async function recordDebtPayment(db: Db, id: string, input: DebtPaymentIn
       .limit(1),
     db.select().from(records).where(eq(records.idempotencyKey, idempotencyKey)).limit(1),
   ]);
+  if (recordRow?.deletedAt || recordRow?.paymentStatus === "cancelled")
+    throw conflictError("This debt payment was voided. Use a new payment to pay again.");
   if (!updatedDebtRow) return null;
   if (!recordRow) throw validationError("Payment amount is invalid for this debt");
   return { debt: mapDebt(updatedDebtRow), record: mapRecord(recordRow, { [recordRow.id]: [] }) };

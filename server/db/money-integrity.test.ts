@@ -8,6 +8,9 @@ import { calculateVisibleDebtSummary } from "../../shared/debts.js";
 import { createDb } from "./client.js";
 import {
   createDebt,
+  updateDebt,
+  deleteDebt,
+  getWalletBackup,
   createRecord,
   deleteRecord,
   generateDueRecurringDebts,
@@ -58,6 +61,61 @@ const debtInput = {
   startedAt: "2026-01-01T12:00:00Z",
 };
 const payment = { amount: 100, accountId, occurredAt: "2026-02-01T12:00:00Z" };
+test("protected debt identity, documented balance adjustments, voided retries and archive", async () => {
+  const db = createDb();
+  const debt = await createDebt(db, { ...debtInput, status: "paused" });
+  const attempt = { ...payment, idempotencyKey: randomUUID() };
+  const paid = await recordDebtPayment(db, debt.id, attempt);
+  await expect(updateDebt(db, debt.id, { currency: "EUR" })).rejects.toThrow(/currency/);
+  await expect(
+    fixture.pool.query("UPDATE debts SET direction='receivable' WHERE id=$1", [debt.id]),
+  ).rejects.toMatchObject({ code: "23514" });
+  await expect(updateDebt(db, debt.id, { pendingAmount: 80 })).rejects.toThrow(/reason/);
+  expect(
+    await updateDebt(db, debt.id, { pendingAmount: 80, adjustmentReason: "Credit note" }),
+  ).toMatchObject({
+    pendingAmount: 80,
+    adjustments: [{ pendingBefore: 100, pendingAfter: 80, reason: "Credit note" }],
+  });
+  await updateRecord(db, paid!.record.id, { paymentStatus: "cancelled" });
+  await expect(recordDebtPayment(db, debt.id, attempt)).rejects.toThrow(/voided/);
+  await deleteDebt(db, debt.id);
+  expect((await getWalletDataset(db)).debts).toHaveLength(0);
+  const archived = await getWalletBackup(db);
+  expect(archived.debts[0]?.adjustments).toHaveLength(1);
+  expect(archived.records[0]?.debtId).toBe(debt.id);
+});
+test("missing primary conversions resolve by date or remain explicitly unresolved on create and import", async () => {
+  const db = createDb();
+  const draft = {
+    type: "expense" as const,
+    amount: 20,
+    currency: "USD" as const,
+    accountId: dollarAccount,
+    categoryId,
+    tagIds: [],
+    goalIds: [],
+    goalAssociations: [],
+    paymentType: "debit" as const,
+    paymentStatus: "cleared" as const,
+    occurredAt: payment.occurredAt,
+  };
+  expect(await createRecord(db, draft)).toMatchObject({
+    exchangeRateToPrimary: 40,
+    paymentStatus: "cleared",
+  });
+  expect(
+    await importWalletRecords(db, [{ ...draft, occurredAt: "2025-01-01T12:00:00Z" }]),
+  ).toMatchObject([{ exchangeRateToPrimary: 0, paymentStatus: "needs_review" }]);
+  await expect(createRecord(db, { ...draft, accountAmount: 1 })).rejects.toThrow();
+  await expect(
+    recordDebtPayment(db, (await createDebt(db, debtInput)).id, {
+      ...payment,
+      accountId: dollarAccount,
+      accountAmount: 1,
+    }),
+  ).rejects.toThrow();
+});
 test("debt payment freezes separate account and reporting amounts and retries only once", async () => {
   const debt = await createDebt(createDb(), debtInput),
     idempotencyKey = randomUUID();

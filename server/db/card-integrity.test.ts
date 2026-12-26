@@ -23,6 +23,7 @@ import {
   createRecord,
   createRecordsBulk,
   deleteCreditCardRecord,
+  deleteCreditCardPayment,
   deleteRecord,
   ensureCreditCardStatements,
   getWalletBackup,
@@ -147,6 +148,51 @@ test("refunds preserve original currency and historical conversion", async () =>
       occurredAt: new Date().toISOString(),
     }),
   ).rejects.toThrow();
+});
+test("matching currencies cannot carry conflicting account, limit or payment amounts", async () => {
+  await expect(
+    createCreditCardRecord(createDb(), cardId, {
+      kind: "purchase",
+      amount: 100,
+      currency: "UYU",
+      amountInLimitCurrency: 100,
+      exchangeRateToLimitCurrency: 1,
+      categoryId,
+      accountId,
+      accountAmount: 1,
+      accountImpactAtCreation: true,
+      occurredAt: payment().occurredAt,
+    }),
+  ).rejects.toThrow();
+  await purchase();
+  const [statement] = await listCreditCardStatements(createDb(), cardId);
+  for (const patch of [{ accountAmount: 1 }, { amountInLimitCurrency: 1 }])
+    await expect(
+      payCreditCardStatement(createDb(), cardId, statement!.id, { ...payment(), ...patch }),
+    ).rejects.toThrow();
+  expect((await getWalletDataset(createDb())).creditCardPayments).toHaveLength(0);
+});
+test("a paid purchase keeps its money but allows descriptive changes, and a void keeps its key and allocations", async () => {
+  const db = createDb();
+  const first = await purchase();
+  const [statement] = await listCreditCardStatements(db, cardId);
+  const draft = { ...payment(20), idempotencyKey: randomUUID() };
+  const paid = await payCreditCardStatement(db, cardId, statement!.id, draft);
+  await expect(
+    updateCreditCardRecord(db, cardId, first.id, { amount: 150, amountInLimitCurrency: 150 }),
+  ).rejects.toThrow();
+  expect(await updateCreditCardRecord(db, cardId, first.id, { note: "kept" })).toMatchObject({
+    note: "kept",
+    amount: 100,
+  });
+  expect(await deleteCreditCardPayment(db, cardId, paid.id)).toBe(true);
+  await expect(payCreditCardStatement(db, cardId, statement!.id, draft)).rejects.toThrow(/voided/);
+  const active = await getWalletDataset(db);
+  expect(active.creditCardPayments).toHaveLength(0);
+  expect(active.creditCardPaymentAllocations).toHaveLength(0);
+  const history = await getWalletBackup(db);
+  expect(history.creditCardPayments).toHaveLength(1);
+  expect(history.creditCardPaymentAllocations).toHaveLength(1);
 });
 test("a retroactive purchase reopens a paid statement and date edits reassign its cycle", async () => {
   await purchase();
@@ -453,7 +499,10 @@ test("a partially paid linked refund restores only the unpaid bank reservation",
     )?.totalBalance,
   ).toBe(9900);
 });
-test("the final partial bank refund returns the remaining cent", async () => {
+test("the final partial bank refund returns the remaining cent across currencies", async () => {
+  await pg.exec(
+    "UPDATE accounts SET initial_balance=0;UPDATE accounts SET currency='USD',initial_balance=10000",
+  );
   const original = await createCreditCardRecord(createDb(), cardId, {
     kind: "purchase",
     amount: 3,
@@ -699,7 +748,7 @@ test("releasing part of a bank reservation preserves its rounding remainder", as
     id: otherAccountId,
     name: "Other bank",
     type: "bank",
-    currency: "UYU",
+    currency: "USD",
     initialBalance: "10000",
     color: "blue",
     icon: "bank",
@@ -734,6 +783,7 @@ test("releasing part of a bank reservation preserves its rounding remainder", as
   await payCreditCardStatement(createDb(), cardId, statement.id, {
     ...payment(1),
     accountId: otherAccountId,
+    accountAmount: 0.33,
   });
   await createCreditCardRecord(createDb(), cardId, {
     kind: "refund",

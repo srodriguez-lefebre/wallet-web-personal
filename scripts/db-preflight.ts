@@ -6,6 +6,7 @@ import { sql } from "drizzle-orm";
 
 import { createDb, type DbClient } from "../server/db/client.js";
 import { pgErrorDetails } from "../server/db/pg-error.js";
+import { assertProductionTarget } from "./production-target.js";
 
 class PreflightInputError extends Error {}
 export function endpointFingerprint(connection: string) {
@@ -122,6 +123,17 @@ export async function inspectMigrationState(db: DbClient) {
     db.execute(sql`SELECT to_regclass('public.spending_records') IS NOT NULL AS projection,
       EXISTS(SELECT 1 FROM pg_index WHERE indexrelid=to_regclass('public.card_installment_number') AND indisunique AND indisvalid) AS numbered,
       EXISTS(SELECT 1 FROM pg_trigger WHERE tgname='protect_card_installment' AND tgrelid='credit_card_records'::regclass AND tgenabled IN ('O','A')) AS protected`),
+    db.execute(sql`SELECT
+      (SELECT count(*)::int FROM pg_constraint WHERE connamespace='public'::regnamespace AND conname IN
+        ('records_debt_id_debts_id_fk','card_billing_time_zone_check','legacy_debt_exclusive','transfer_parts_bounds')) AS constraints,
+      EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='records'::regclass AND confrelid='debts'::regclass
+        AND conname='records_debt_id_debts_id_fk' AND contype='f' AND pg_get_constraintdef(oid) LIKE 'FOREIGN KEY (debt_id) REFERENCES debts(id)%') AS debt_fk,
+      (SELECT count(*)::int FROM pg_trigger WHERE (tgrelid,tgname) IN (
+        ('debts'::regclass,'wallet_protect_debt_identity'),('records'::regclass,'wallet_validate_record_amount'),
+        ('credit_card_records'::regclass,'wallet_protect_paid_purchase')) AND tgenabled IN ('O','A')) AS guards,
+      (SELECT count(*)::int FROM pg_index WHERE indrelid=to_regclass('public.wallet_transfer_parts') AND indisvalid
+        AND ((indexrelid=to_regclass('public.wallet_transfer_parts_key') AND indisunique)
+              OR indexrelid=to_regclass('public.wallet_transfer_expiry_idx'))) AS indexes`),
   ]);
   const columnDetails = new Map(
     results[2].rows.map((row) => [`${String(row.table_name)}.${String(row.column_name)}`, row]),
@@ -264,13 +276,38 @@ export async function inspectMigrationState(db: DbClient) {
     objects?.projection === true &&
     objects.numbered === true &&
     objects.protected === true;
-  const complete =
+  const integrity = results[10].rows[0];
+  const integrityColumns = {
+    "records.legacy_debt_id": "uuid",
+    "debts.adjustments": "jsonb",
+    "credit_cards.billing_time_zone": "text",
+    "settings.local_classification_only": "boolean",
+    "wallet_transfer_parts.transfer_id": "uuid",
+    "wallet_transfer_parts.part": "integer",
+    "wallet_transfer_parts.total": "integer",
+    "wallet_transfer_parts.owner": "text",
+    "wallet_transfer_parts.checksum": "text",
+    "wallet_transfer_parts.payload": "text",
+    "wallet_transfer_parts.expires_at": "timestamp with time zone",
+  };
+  const integritySchemaReady =
+    Object.entries(integrityColumns).every(([key, type]) => {
+      const row = columnDetails.get(key);
+      return (
+        row?.data_type === type &&
+        row.is_nullable === (key === "records.legacy_debt_id" ? "YES" : "NO")
+      );
+    }) &&
+    integrity?.debt_fk === true &&
+    integrity.constraints === 4 &&
+    integrity.guards === 3 &&
+    integrity.indexes === 2;
+  const baseReady =
     installmentSchemaReady &&
     hasJournal &&
     !unknownHashes &&
     singletonReady &&
     columns.has("goal_reservations.id") &&
-    pending.length === 0 &&
     categoryKindSchemaReady &&
     moneyPrecisionSchemaReady &&
     missingBaseline.length === 0 &&
@@ -278,6 +315,15 @@ export async function inspectMigrationState(db: DbClient) {
     missingIndexes.length === 0 &&
     invalidIndexes.length === 0 &&
     singletonConstraintReady;
+  const complete = baseReady && pending.length === 0 && integritySchemaReady;
+  const integrityReadyToApply =
+    baseReady &&
+    pending.length === 1 &&
+    pending[0] === "0028_wallet_integrity" &&
+    Object.keys(integrityColumns).every((key) => !columns.has(key)) &&
+    integrity?.constraints === 0 &&
+    integrity.guards === 0 &&
+    integrity.indexes === 0;
   const database = results[1].rows[0]?.database;
   return {
     database: typeof database === "string" ? database : "",
@@ -300,6 +346,8 @@ export async function inspectMigrationState(db: DbClient) {
     moneyPrecisionSchemaReady,
     templateAmountsToRound,
     installmentSchemaReady,
+    integritySchemaReady,
+    integrityReadyToApply,
     baselineReadyToApply: ready,
     baselineAlreadyApplied: complete,
   };
@@ -311,7 +359,8 @@ async function main() {
     return index >= 0 ? args[index + 1] : undefined;
   };
   const expected = value("--expected-endpoint-sha256");
-  if (!expected)
+  const production = args.includes("--production");
+  if (!expected && !production)
     throw new PreflightInputError(
       "--expected-endpoint-sha256 is required; no database connection attempted",
     );
@@ -325,7 +374,8 @@ async function main() {
   }
   const connection = process.env.DATABASE_URL;
   if (!connection) throw new PreflightInputError("DATABASE_URL is not configured");
-  verifyEndpoint(connection, expected);
+  if (production) assertProductionTarget(connection);
+  else verifyEndpoint(connection, expected!);
   const state = await inspectMigrationState(createDb());
   const configured = decodeURIComponent(new URL(connection).pathname.slice(1));
   const { database, ...report } = state;
@@ -341,7 +391,8 @@ async function main() {
     (!state.baselineReadyToApply &&
       !state.baselineAlreadyApplied &&
       !state.categoryKindReadyToApply &&
-      !state.moneyPrecisionReadyToApply)
+      !state.moneyPrecisionReadyToApply &&
+      !state.integrityReadyToApply)
   )
     process.exitCode = 1;
 }

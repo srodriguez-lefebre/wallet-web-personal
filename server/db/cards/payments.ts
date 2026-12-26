@@ -56,7 +56,7 @@ export async function payCreditCardStatement(
     const batch = await db.batch([
       lockCreditCard(db, creditCardId),
       db.execute(sql`SELECT 1 / CASE WHEN NOT EXISTS (
-        SELECT 1 FROM credit_card_payments WHERE idempotency_key = ${idempotencyKey} AND request_hash IS DISTINCT FROM ${requestHash}
+        SELECT 1 FROM credit_card_payments WHERE idempotency_key = ${idempotencyKey} AND (request_hash IS DISTINCT FROM ${requestHash} OR deleted_at IS NOT NULL)
       ) THEN 1 ELSE 0 END AS valid`),
       db.execute(sql`
       WITH net_purchases AS (
@@ -91,7 +91,14 @@ export async function payCreditCardStatement(
               / nullif(${limitAmount}::numeric, 0) END,
           ${input.occurredAt}::timestamptz, ${input.note ?? null}, ${idempotencyKey}, ${requestHash}
         FROM credit_card_statements s CROSS JOIN totals t
-        WHERE s.id = ${statementId}::uuid AND s.credit_card_id = ${creditCardId}::uuid
+        JOIN credit_cards c ON c.id=${creditCardId}::uuid
+        LEFT JOIN accounts bank ON bank.id=${input.accountId ?? null}::uuid
+        WHERE (c.limit_currency<>${input.currency} OR ${amount}::numeric=${limitAmount}::numeric)
+          AND (${input.accountId ?? null}::uuid IS NULL OR (
+            bank.is_active AND bank.deleted_at IS NULL AND ${accountAmount}::numeric IS NOT NULL
+            AND (bank.currency<>${input.currency} OR ${accountAmount}::numeric=${amount}::numeric)
+            AND (bank.currency<>c.limit_currency OR ${accountAmount}::numeric=${limitAmount}::numeric)))
+          AND s.id = ${statementId}::uuid AND s.credit_card_id = ${creditCardId}::uuid
           AND ${amount}::numeric > 0
           AND ${limitAmount}::numeric > 0
           AND (${accountAmount}::numeric IS NULL OR ${accountAmount}::numeric > 0)
@@ -116,16 +123,26 @@ export async function payCreditCardStatement(
     ]);
     result = batch[2];
   } catch (error) {
-    if (isPgError(error, "22012") || isPgError(error, "23505"))
+    if (isPgError(error, "22012") || isPgError(error, "23505")) {
+      const [previous] = await db
+        .select({ deleted: creditCardPayments.deletedAt })
+        .from(creditCardPayments)
+        .where(eq(creditCardPayments.idempotencyKey, idempotencyKey));
+      if (previous?.deleted)
+        throw conflictError("This card payment was voided. Start a new payment to pay again.");
       throw conflictError("Payment key was already used with different details");
+    }
     throw error;
   }
   if (!result.rows.length)
-    throw validationError("Payment exceeds statement balance or statement not found");
+    throw validationError(
+      "Check the statement balance and account. Amounts in the same currency must match.",
+    );
   const [payment] = await db
     .select()
     .from(creditCardPayments)
     .where(eq(creditCardPayments.id, String(result.rows[0]!.id)));
+  if (payment?.deletedAt) throw conflictError("This payment was voided.");
   return mapCreditCardPayment(payment);
 }
 
@@ -145,7 +162,8 @@ export async function deleteCreditCardPayment(db: Db, creditCardId: string, paym
   const [, deleted] = await db.batch([
     lockCreditCard(db, creditCardId),
     db
-      .delete(creditCardPayments)
+      .update(creditCardPayments)
+      .set({ deletedAt: new Date() })
       .where(
         and(
           isNull(creditCardPayments.deletedAt),

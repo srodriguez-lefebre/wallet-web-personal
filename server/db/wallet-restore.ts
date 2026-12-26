@@ -6,9 +6,12 @@ import { cardMailSettingsAvailable } from "./cards/mail-settings.js";
 import { walletBackupSchema } from "../../shared/schemas.js";
 import { conflictError, validationError } from "../api/errors.js";
 import { type DbClient } from "./client.js";
-import { getWalletDataset } from "./index.js";
+import { getWalletDataset } from "./dataset.js";
+import { batchAssert } from "./batch.js";
 import { pgErrorDetails } from "./pg-error.js";
 import * as schema from "./schema.js";
+
+import type { RestoreReceipt } from "../../shared/backup-contract.js";
 const collections: Array<[string, Table, string?]> = [
   ["accounts", schema.accounts],
   ["categories", schema.categories, "parentId"],
@@ -33,10 +36,65 @@ const collections: Array<[string, Table, string?]> = [
   ["installmentPlans", schema.installmentPlans],
   ["ingestionEvents", schema.ingestionEvents, "duplicateOfId"],
 ];
+// Group rows by supplied columns so old backups still receive database defaults.
+// Only schema-owned names become identifiers. All backup values remain parameters.
+function bulkInsert(db: DbClient, table: Table, rows: Record<string, unknown>[], defer?: string) {
+  const fields = getTableColumns(table);
+  const groups = new Map<string, { names: string[]; rows: Record<string, unknown>[] }>();
+  for (const row of rows) {
+    const entries = Object.entries(fields).filter(
+      ([key]) => key !== defer && row[key] !== undefined,
+    );
+    const names = entries.map(([, column]) => column.name);
+    const key = names.join(",");
+    const group = groups.get(key) ?? { names, rows: [] };
+    group.rows.push(Object.fromEntries(entries.map(([name, column]) => [column.name, row[name]])));
+    groups.set(key, group);
+  }
+  const queries = [];
+  for (const { names, rows: values } of groups.values()) {
+    const columns = sql.join(
+      names.map((n) => sql.identifier(n)),
+      sql`, `,
+    );
+    for (let i = 0; i < values.length; i += 1000) {
+      const json = JSON.stringify(values.slice(i, i + 1000));
+      queries.push(
+        db.execute(sql`INSERT INTO ${table} (${columns}) SELECT ${columns}
+       FROM jsonb_populate_recordset(NULL::${sql.identifier(getTableName(table))},${json}::jsonb)`),
+      );
+    }
+  }
+  if (defer) {
+    const links = rows.filter((row) => row[defer]).map((row) => ({ id: row.id, ref: row[defer] }));
+    if (links.length)
+      queries.push(
+        db.execute(sql`UPDATE ${table} AS t SET ${sql.identifier(fields[defer]!.name)}=src.ref
+    FROM jsonb_to_recordset(${JSON.stringify(links)}::jsonb) src(id uuid,ref uuid) WHERE t.id=src.id`),
+      );
+  }
+  return queries;
+}
+
+interface RestoreClaim {
+  owner: string;
+  total: number;
+  receipt: RestoreReceipt;
+}
 /** Explicitly replaces a complete backup in one Neon transaction. No individual write can escape rollback. */
 export async function restoreWalletBackup(db: DbClient, input: unknown) {
+  await replaceWalletData(db, input);
+  return getWalletDataset(db);
+}
+export async function replaceWalletData(db: DbClient, input: unknown, claim?: RestoreClaim) {
   const dataset = walletBackupSchema.parse(input);
   const snapshot = dataset as unknown as Record<string, unknown>;
+  // Old backups can contain the identifier of an already removed debt. Keep
+  // that identifier as provenance, never invent a debt or an active FK.
+  const debtIds = new Set(dataset.debts.map((d) => d.id));
+  snapshot.records = dataset.records.map((r) =>
+    r.debtId && !debtIds.has(r.debtId) ? { ...r, legacyDebtId: r.debtId, debtId: undefined } : r,
+  );
   if (dataset.merchants === undefined) {
     const [currentCategories, currentMerchants, currentAliases] = await db.batch([
       db.select(categoryReadColumns).from(schema.categories),
@@ -90,6 +148,7 @@ export async function restoreWalletBackup(db: DbClient, input: unknown) {
     ...restoreCollections.map(([, table]) => table),
   ];
   const queries: unknown[] = [
+    db.execute(sql`SELECT set_config('wallet.restoring','on',true)`),
     db.execute(
       sql`LOCK TABLE ${sql.join(
         tables.map((table) => sql.identifier(getTableName(table))),
@@ -97,6 +156,24 @@ export async function restoreWalletBackup(db: DbClient, input: unknown) {
       )} IN ACCESS EXCLUSIVE MODE`,
     ),
   ];
+  if (claim) {
+    const { owner, total, receipt } = claim;
+    // Consume all parts and persist the receipt under the same table locks
+    // as the replacement. Any later failure restores the staged ciphertext.
+    queries.push(
+      db.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${receipt.transferId}, 2))`),
+      batchAssert(
+        db,
+        sql`(SELECT count(*) FROM wallet_transfer_parts WHERE owner=${owner} AND transfer_id=${receipt.transferId}
+        AND checksum=${receipt.checksum} AND total=${total} AND expires_at>clock_timestamp() AND left(payload,1)<>'{')=${total}`,
+      ),
+      db.execute(
+        sql`DELETE FROM wallet_transfer_parts WHERE owner=${owner} AND transfer_id=${receipt.transferId}`,
+      ),
+      db.execute(sql`INSERT INTO wallet_transfer_parts(owner,transfer_id,part,total,checksum,payload,expires_at)
+       VALUES(${owner},${receipt.transferId},0,1,${receipt.checksum},${JSON.stringify(receipt)},now()+interval '30 minutes')`),
+    );
+  }
   queries.push(
     db.execute(sql`CREATE TEMP TABLE wallet_restore_session_state ON COMMIT DROP AS
     SELECT session_version,auth_attempts_pruned_at FROM settings`),
@@ -142,39 +219,11 @@ export async function restoreWalletBackup(db: DbClient, input: unknown) {
   for (const table of tables.slice(0, 5)) queries.push(db.execute(sql`DELETE FROM ${table}`));
   for (const [, table] of [...restoreCollections].reverse())
     queries.push(db.execute(sql`DELETE FROM ${table}`));
-  const insert = (table: Table, row: Record<string, unknown>, defer?: string) => {
-    const columns = getTableColumns(table);
-    const entries = Object.entries(row).filter(
-      ([key, value]) => columns[key] && value !== undefined,
-    );
-    const values = entries.map(([key, value]) =>
-      key === defer ? null : columns[key]!.dataType === "json" ? JSON.stringify(value) : value,
-    );
-    queries.push(
-      db.execute(
-        sql`INSERT INTO ${table} (${sql.join(
-          entries.map(([key]) => sql.identifier(columns[key]!.name)),
-          sql`, `,
-        )}) VALUES (${sql.join(
-          values.map((value) => sql`${value}`),
-          sql`, `,
-        )})`,
-      ),
-    );
-  };
   for (const [key, table, defer] of restoreCollections) {
     let rows = (snapshot[key] ?? []) as Record<string, unknown>[];
     if (key === "goalReservationMovements" && !rows.length)
       rows = dataset.goalReservations.map((row) => ({ ...row, type: "reserve" }));
-    for (const row of rows) insert(table, row, defer);
-    if (defer)
-      for (const row of rows)
-        if (row[defer])
-          queries.push(
-            db.execute(
-              sql`UPDATE ${table} SET ${sql.identifier(getTableColumns(table)[defer]!.name)} = ${row[defer]} WHERE id = ${row.id}`,
-            ),
-          );
+    queries.push(...bulkInsert(db, table, rows, defer));
   }
   if (preserveIngestion)
     queries.push(
@@ -209,21 +258,36 @@ export async function restoreWalletBackup(db: DbClient, input: unknown) {
     ),
     db.execute(sql`SELECT wallet_assign_category_keys(true)`),
   );
-  insert(schema.settings, dataset.settings);
+  queries.push(...bulkInsert(db, schema.settings, [dataset.settings]));
   queries.push(
     db.execute(sql`UPDATE settings SET
     session_version=greatest(session_version,coalesce((SELECT max(session_version) FROM wallet_restore_session_state),1)),
     auth_attempts_pruned_at=(SELECT max(auth_attempts_pruned_at) FROM wallet_restore_session_state)`),
   );
-  for (const record of dataset.records) {
-    for (const tagId of record.tagIds) insert(schema.recordTags, { recordId: record.id, tagId });
-    const links = record.goalAssociations.length
-      ? record.goalAssociations
-      : record.goalIds.map((goalId) => ({ goalId }));
-    for (const link of links) insert(schema.recordGoals, { ...link, recordId: record.id });
-  }
-  for (const goal of dataset.goals)
-    for (const tagId of goal.tagIds) insert(schema.goalTags, { goalId: goal.id, tagId });
+  queries.push(
+    ...bulkInsert(
+      db,
+      schema.recordTags,
+      dataset.records.flatMap((record) =>
+        record.tagIds.map((tagId) => ({ recordId: record.id, tagId })),
+      ),
+    ),
+    ...bulkInsert(
+      db,
+      schema.recordGoals,
+      dataset.records.flatMap((record) => {
+        const links = record.goalAssociations.length
+          ? record.goalAssociations
+          : record.goalIds.map((goalId) => ({ goalId }));
+        return links.map((link) => ({ ...link, recordId: record.id }));
+      }),
+    ),
+    ...bulkInsert(
+      db,
+      schema.goalTags,
+      dataset.goals.flatMap((goal) => goal.tagIds.map((tagId) => ({ goalId: goal.id, tagId }))),
+    ),
+  );
   try {
     await db.batch([lockCategoryWrites(db), ...queries] as unknown as Parameters<
       DbClient["batch"]
@@ -233,7 +297,8 @@ export async function restoreWalletBackup(db: DbClient, input: unknown) {
       throw validationError(
         "Ambiguous category identities in backup; include explicit system keys or unique category names",
       );
+    if (claim && pgErrorDetails(error).code === "22012")
+      throw conflictError("The transfer expired or was already committed.");
     throw error;
   }
-  return getWalletDataset(db);
 }

@@ -2,13 +2,13 @@ import { eq, inArray, sql } from "drizzle-orm";
 
 import { type RecordPatch } from "../../../shared/schemas.js";
 import { validationError } from "../../api/errors.js";
-import { getExchangeRate } from "../fx.js";
+import { getExchangeRate, exchangeRateSql } from "../fx.js";
 import { toNumeric } from "../mappers.js";
 import { hasOwn } from "../patch.js";
 import { accounts, creditCards, settings } from "../schema.js";
 
 import type { Account, WalletRecord } from "../../../shared/types.js";
-import type { Db } from "../input-types.js";
+import type { Db, NewRecord, RecordDraft } from "../input-types.js";
 
 export async function normalizeRecordMoneyPatch(
   db: Db,
@@ -129,4 +129,30 @@ export async function normalizeRecordMoneyPatch(
       normalized.amountInLimitCurrency = Number(converted.amount);
   }
   return normalized;
+}
+
+// Input is deliberately allowed to omit a quote. Resolve all missing quotes
+// against one settings snapshot, including imports, before deriving identity.
+export async function resolveRecordRates(db: Db, drafts: RecordDraft[]): Promise<NewRecord[]> {
+  if (drafts.every((row) => row.exchangeRateToPrimary !== undefined))
+    return drafts.map((row) => ({ ...row, exchangeRateToPrimary: row.exchangeRateToPrimary! }));
+  const values = drafts.flatMap((d, i) =>
+    d.exchangeRateToPrimary === undefined
+      ? [{ i, currency: d.currency, occurred: d.occurredAt }]
+      : [],
+  );
+  const rows = await db.execute<{ i: number; rate: string | null }>(sql`WITH config AS (
+   SELECT coalesce((SELECT primary_currency FROM settings LIMIT 1),'UYU') AS target
+ ) SELECT i,${exchangeRateSql(sql`item.currency`, sql`config.target`, sql`item.occurred`)} AS rate
+ FROM jsonb_to_recordset(${JSON.stringify(values)}::jsonb) AS item(i integer,currency text,occurred timestamptz) CROSS JOIN config`);
+  const lookup = new Map(rows.rows.map((row) => [Number(row.i), Number(row.rate)]));
+  return drafts.map((row, i) => {
+    const rate = row.exchangeRateToPrimary ?? lookup.get(i) ?? 0;
+    return {
+      ...row,
+      exchangeRateToPrimary: rate,
+      paymentStatus:
+        rate > 0 || row.paymentStatus === "cancelled" ? row.paymentStatus : "needs_review",
+    };
+  });
 }

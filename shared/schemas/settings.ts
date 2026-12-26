@@ -10,6 +10,7 @@ import {
 } from "./common.js";
 
 export const settingsSchema = z.object({
+  localClassificationOnly: z.boolean().optional(),
   primaryCurrency: currencySchema,
   primaryAccountId: uuidSchema.optional(),
   theme: z.enum(["light", "dark", "system"]),
@@ -31,6 +32,7 @@ export const settingsSchema = z.object({
 });
 
 export const settingsPatchSchema = nonEmptyPatch({
+  localClassificationOnly: z.boolean().optional(),
   reviewSeenThrough: instantSchema.optional(),
   primaryCurrency: currencySchema.optional(),
   primaryAccountId: uuidSchema.nullable().optional(),

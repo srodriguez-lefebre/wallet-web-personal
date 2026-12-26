@@ -87,7 +87,8 @@ export async function deleteBudget(db: Db, id: string) {
   return (
     (
       await db
-        .delete(budgets)
+        .update(budgets)
+        .set({ deletedAt: new Date(), updatedAt: new Date() })
         .where(and(eq(budgets.id, id), isNull(budgets.deletedAt)))
         .returning()
     ).length > 0
@@ -157,7 +158,8 @@ export async function deleteInstallmentPlan(db: Db, id: string) {
   return (
     (
       await db
-        .delete(installmentPlans)
+        .update(installmentPlans)
+        .set({ deletedAt: new Date(), updatedAt: new Date() })
         .where(and(eq(installmentPlans.id, id), isNull(installmentPlans.deletedAt)))
         .returning()
     ).length > 0
@@ -217,7 +219,8 @@ export async function updateInvestment(db: Db, id: string, input: InvestmentPatc
 
 export async function deleteInvestment(db: Db, id: string) {
   const rows = await db
-    .delete(investments)
+    .update(investments)
+    .set({ deletedAt: new Date(), updatedAt: new Date() })
     .where(and(eq(investments.id, id), isNull(investments.deletedAt)))
     .returning();
   return rows.length > 0;

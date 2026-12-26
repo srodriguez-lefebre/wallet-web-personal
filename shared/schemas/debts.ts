@@ -11,6 +11,15 @@ import {
   nonEmptyPatch,
 } from "./common.js";
 
+export const debtAdjustmentSchema = z.object({
+  at: instantSchema,
+  reason: z.string().trim().min(1).max(300),
+  originalBefore: positiveMoneySchema.nullable(),
+  originalAfter: positiveMoneySchema.nullable(),
+  pendingBefore: nonnegativeMoneySchema.nullable(),
+  pendingAfter: nonnegativeMoneySchema.nullable(),
+});
+export type DebtAdjustment = z.infer<typeof debtAdjustmentSchema>;
 export const debtSchema = z
   .object({
     name: z.string().min(1),
@@ -28,6 +37,7 @@ export const debtSchema = z
     note: z.string().optional(),
     recurringDebtId: uuidSchema.optional(),
     recurringMonth: z.string().optional(),
+    adjustments: z.array(debtAdjustmentSchema).optional(),
   })
   .superRefine((value, ctx) => {
     if (
@@ -68,6 +78,7 @@ export const debtPaymentSchema = z.object({
 });
 
 export const debtPatchSchema = nonEmptyPatch({
+  adjustmentReason: z.string().trim().min(1).max(300).optional(),
   name: z.string().min(1).optional(),
   direction: debtDirectionSchema.optional(),
   originalAmount: positiveMoneySchema.nullable().optional(),

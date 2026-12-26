@@ -177,6 +177,8 @@ export function prepareCsvRecords(
           `Missing ${currency}/${dataset.settings.primaryCurrency} exchange rate. Supply exchangeRateToPrimary.`,
         );
       let accountAmount = positiveAmount(row.accountamount, "Account amount");
+      if (account?.currency === currency && accountAmount !== undefined && amount !== accountAmount)
+        throw Error("Account amount must match in the same currency.");
       if (account && accountAmount === undefined && currency !== account.currency) {
         const rate =
           account.currency === dataset.settings.primaryCurrency
@@ -245,6 +247,12 @@ export function prepareCsvRecords(
       }
       if (destination) {
         const amountInDestination = positiveAmount(row.destinationamount, "Destination amount");
+        if (
+          destination.currency === currency &&
+          amountInDestination !== undefined &&
+          amountInDestination !== amount
+        )
+          throw Error("Destination amount must match in the same currency.");
         const rate =
           destination.currency === dataset.settings.primaryCurrency
             ? primaryRate
@@ -256,7 +264,7 @@ export function prepareCsvRecords(
         });
       }
       // Invalid rows must not reserve a duplicate identity for later valid rows.
-      const validated = recordCreateSchema.parse(record);
+      const validated = { ...recordCreateSchema.parse(record), exchangeRateToPrimary: primaryRate };
       const fingerprint = recordFingerprint(validated);
       if (seen.has(fingerprint)) throw new Error("Possible duplicate in wallet or CSV.");
       seen.add(fingerprint);

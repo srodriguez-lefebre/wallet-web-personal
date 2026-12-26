@@ -19,6 +19,7 @@ import {
 import { mailSources } from "../../shared/mail-normalization.js";
 import { bankExchangeRateProfiles } from "../../shared/schemas/card-mail-settings.js";
 
+import type { DebtAdjustment } from "../../shared/schemas/debts.js";
 import type { CardInstallment } from "../../shared/schemas/cards.js";
 import type { MerchantCorrection } from "../../shared/types.js";
 
@@ -201,6 +202,9 @@ export const creditCards = pgTable("credit_cards", {
   creditLimit: numeric("credit_limit", { precision: 14, scale: 2 }).notNull(),
   limitCurrency: text("limit_currency").notNull(),
   closingDay: integer("closing_day").notNull(),
+  billingTimeZone: text("billing_time_zone", { enum: ["UTC", "America/Montevideo"] })
+    .notNull()
+    .default("UTC"),
   dueDay: integer("due_day").notNull(),
   color: text("color").notNull(),
   icon: text("icon").notNull(),
@@ -261,7 +265,8 @@ export const records = pgTable(
     importHistory: jsonb("import_history").$type<string[]>(),
     merchantCorrection: jsonb("merchant_correction").$type<MerchantCorrection>(),
     isFixed: boolean("is_fixed").notNull().default(false),
-    debtId: uuid("debt_id"),
+    debtId: uuid("debt_id").references((): AnyPgColumn => debts.id),
+    legacyDebtId: uuid("legacy_debt_id"),
     idempotencyKey: text("idempotency_key"),
     requestHash: text("request_hash"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -551,6 +556,7 @@ export const budgets = pgTable("budgets", {
 export const settings = pgTable(
   "settings",
   {
+    localClassificationOnly: boolean("local_classification_only").notNull().default(false),
     singleton: boolean("singleton").notNull().default(true),
     sessionVersion: integer("session_version").notNull().default(1),
     authAttemptsPrunedAt: timestamp("auth_attempts_pruned_at", { withTimezone: true }),
@@ -683,6 +689,7 @@ export const debts = pgTable(
     note: text("note"),
     recurringDebtId: uuid("recurring_debt_id"),
     recurringMonth: text("recurring_month"),
+    adjustments: jsonb("adjustments").$type<DebtAdjustment[]>().notNull().default([]),
   },
   (table) => ({
     recurringGeneratedIdx: uniqueIndex("debts_recurring_generated_idx").on(
@@ -737,3 +744,21 @@ export const installmentPlans = pgTable("installment_plans", {
   nextPaymentAt: timestamp("next_payment_at", { withTimezone: true }),
   note: text("note"),
 });
+
+// Short-lived transport state, separate from a user's financial snapshot.
+export const walletTransferParts = pgTable(
+  "wallet_transfer_parts",
+  {
+    transferId: uuid("transfer_id").notNull(),
+    owner: text("owner").notNull(),
+    part: integer("part").notNull(),
+    total: integer("total").notNull(),
+    checksum: text("checksum").notNull(),
+    payload: text("payload").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("wallet_transfer_parts_key").on(table.owner, table.transferId, table.part),
+    index("wallet_transfer_expiry_idx").on(table.expiresAt),
+  ],
+);

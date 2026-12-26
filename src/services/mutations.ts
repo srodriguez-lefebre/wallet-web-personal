@@ -98,6 +98,8 @@ export const mutationDefinitions = {
   "recurringDebts.patch": ["reference", "category-usage"],
   "recurringDebts.delete": ["reference", "category-usage"],
   "wallet.restore": [...financial, "card-mail-settings"],
+  "wallet.uploadPart": [],
+  "wallet.commitRestore": [...financial, "card-mail-settings"],
   "auth.lockAll": [],
 } as const satisfies Record<MutationOperationId, readonly string[]>;
 export type WalletMutations = {
@@ -186,40 +188,44 @@ export function createWalletMutations(
           ? AbortSignal.any([options.signal, input.signal])
           : (options.signal ?? input.signal);
       signal?.throwIfAborted();
-      return orderedWrite(cache, operationId === "wallet.restore", async () => {
-        signal?.throwIfAborted();
-        // The contract ties this indexed method to its input/output; TS cannot preserve
-        // that correlation while indexing a union of function signatures.
-        const call = client[operationId];
-        const observer = new MutationObserver(cache, {
-          mutationKey: ["wallet-mutation", operationId],
-          retry: false,
-          mutationFn: call,
-          // Invalidation alone can join an initial GET with no cached data. Cancel
-          // its result before writing, so settlement always reads canonical state.
-          onMutate: async () => {
-            options.signal?.throwIfAborted();
-            await Promise.all(
-              mutationDefinitions[operationId].map((key) =>
-                cache.cancelQueries({ queryKey: [key] }),
-              ),
-            );
-          },
-          onSettled: async () => {
-            if (options.signal?.aborted) return;
-            await Promise.all(
-              mutationDefinitions[operationId].map((key) =>
-                cache.invalidateQueries({ queryKey: [key] }),
-              ),
-            );
-          },
-        });
-        try {
-          return await observer.mutate({ ...input, signal });
-        } finally {
-          observer.reset();
-        }
-      });
+      return orderedWrite(
+        cache,
+        operationId === "wallet.restore" || operationId === "wallet.commitRestore",
+        async () => {
+          signal?.throwIfAborted();
+          // The contract ties this indexed method to its input/output; TS cannot preserve
+          // that correlation while indexing a union of function signatures.
+          const call = client[operationId];
+          const observer = new MutationObserver(cache, {
+            mutationKey: ["wallet-mutation", operationId],
+            retry: false,
+            mutationFn: call,
+            // Invalidation alone can join an initial GET with no cached data. Cancel
+            // its result before writing, so settlement always reads canonical state.
+            onMutate: async () => {
+              options.signal?.throwIfAborted();
+              await Promise.all(
+                mutationDefinitions[operationId].map((key) =>
+                  cache.cancelQueries({ queryKey: [key] }),
+                ),
+              );
+            },
+            onSettled: async () => {
+              if (options.signal?.aborted) return;
+              await Promise.all(
+                mutationDefinitions[operationId].map((key) =>
+                  cache.invalidateQueries({ queryKey: [key] }),
+                ),
+              );
+            },
+          });
+          try {
+            return await observer.mutate({ ...input, signal });
+          } finally {
+            observer.reset();
+          }
+        },
+      );
     };
   }
   return Object.fromEntries(
