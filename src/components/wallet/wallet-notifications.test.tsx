@@ -13,6 +13,8 @@ import { withWalletMetadata } from "@/test/legacy-wallet-view";
 const state = vi.hoisted(() => ({
   dataset: {} as typeof mockWalletData,
   complete: true,
+  failed: false,
+  refetch: vi.fn(),
   filters: {},
   period: "month",
   writes: vi.fn(),
@@ -91,6 +93,7 @@ beforeEach(() => {
   state.dataset.records = [];
   state.dataset.debts = [];
   state.complete = true;
+  state.failed = false;
   state.filters = {
     accountId: "old",
     search: "old",
@@ -226,6 +229,21 @@ test("counts overdue and due-soon visible debts and unpaid closed archived cards
   expect(state.writes).not.toHaveBeenCalled();
 });
 
+test("a failed refresh offers a retry and withholds an obsolete count", async () => {
+  state.failed = true;
+  state.dataset.records = [{ ...mockWalletData.records[0]!, paymentStatus: "needs_review" }];
+  await mount();
+  expect(button("Notifications").props["aria-label"]).toBe("Notifications");
+  await open();
+  const rendered = JSON.stringify(tree!.toJSON());
+  expect(rendered).toContain("Could not load notifications");
+  expect(rendered).not.toContain("Loading notifications...");
+  expect(rendered).not.toContain("All closed statements are settled");
+  await act(async () => button("Retry notifications").props.onClick());
+  expect(state.refetch).toHaveBeenCalledTimes(1);
+  expect(state.writes).not.toHaveBeenCalled();
+});
+
 test("settled and empty information appears only inside the opened popover", async () => {
   await mount();
   expect(JSON.stringify(tree!.toJSON())).not.toContain("All closed statements are settled");
@@ -233,6 +251,7 @@ test("settled and empty information appears only inside the opened popover", asy
     tree!.root.findAll((node) => String(node.props["aria-label"]).startsWith("Notifications · ")),
   ).toHaveLength(0);
   await open();
+  expect(tree!.root.findAllByProps({ "aria-label": "Debts due soon" })).toHaveLength(0);
   expect(JSON.stringify(tree!.toJSON())).toContain("No pending reviews or debts due soon");
   expect(JSON.stringify(tree!.toJSON())).toContain("All closed statements are settled");
 });
@@ -240,5 +259,13 @@ test("settled and empty information appears only inside the opened popover", asy
 vi.mock("@/hooks/wallet-entities", async () => {
   const { legacyEntityHooks } = await import("@/test/legacy-wallet-view");
   const { useWallet } = await import("@/providers/wallet-provider");
-  return legacyEntityHooks(useWallet);
+  const hooks = legacyEntityHooks(useWallet);
+  return {
+    ...hooks,
+    useCardAgenda: () => ({
+      ...hooks.useCardAgenda(),
+      isError: state.failed,
+      refetch: state.refetch,
+    }),
+  };
 });
