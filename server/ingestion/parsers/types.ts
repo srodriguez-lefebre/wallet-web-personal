@@ -14,6 +14,7 @@ export interface NormalizedTransaction {
   amount: number;
   currency: CurrencyCode;
   merchant: string;
+  suggestedInstallments?: number;
   cardAlias: string;
   cardBrand: string;
   cardNumber: string;

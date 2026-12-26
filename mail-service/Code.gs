@@ -1,6 +1,7 @@
 const CONFIG = {
   pendingLabelName: 'Wallet/Pendiente',
   processedLabelName: 'Wallet/Procesado',
+  reviewLabelName: 'Wallet/Revisar',
   maxThreads: 100
 };
 
@@ -8,48 +9,60 @@ const INTEGRATION_NAME = 'gmail_apps_script';
 const INTEGRATION_VERSION = 'wallet-web-personal-v1';
 
 function processPendingEmails() {
-  console.log('Iniciando procesamiento de correos pendientes.');
   const context = buildRuntimeContext();
   const threads = GmailApp.search(`label:"${CONFIG.pendingLabelName}"`, 0, CONFIG.maxThreads);
-  console.log(`Se encontraron ${threads.length} thread(s) pendientes.`);
-
+  const totals = { delivered: 0, ignored: 0, review: 0, retry: 0 };
   threads.forEach(thread => {
-    let completed = 0;
-    console.log(`Procesando thread ${thread.getId()} con ${thread.getMessageCount()} mensaje(s).`);
-    thread.getMessages().forEach(message => {
+    let retry = false;
+    let review = false;
+    const messages = thread.getMessages();
+    messages.forEach(message => {
+      const start = Date.now();
+      const request = Utilities.getUuid();
+      let type = 'unknown';
+      let status = 'ignored';
       try {
         const consumption = parseConsumptionEmail(message);
         if (consumption) {
-          console.log(
-            `Mensaje ${message.getId()} reconocido: ${consumption.source}, ` +
-            `${consumption.currency} ${consumption.amount}, comercio "${consumption.merchant}".`
-          );
-          const result = sendWalletIngestionEvent(
+          type = consumption.source;
+          status = sendWalletIngestionEvent(
             context,
             buildWalletIngestionPayload(thread, message, consumption, context.targets)
           );
-          console.log(`Mensaje ${message.getId()} enviado correctamente: HTTP ${result.status}.`);
+          if (status === 'ignored') totals.ignored++;
+          else totals.delivered++;
+        } else if (WalletMail.unrecognizedBankNotice(asMailMessage(message))) {
+          status = 'review';
+          review = true;
+          totals.review++;
+          return;
         } else {
-          console.log(`Mensaje ${message.getId()} ignorado: formato no reconocido.`);
+          totals.ignored++;
         }
         message.markRead();
-        completed += 1;
       } catch (error) {
-        console.error(`El mensaje ${message.getId()} queda pendiente: ${error.message}`);
+        retry = true;
+        totals.retry++;
+        status = error && error.code === 'SOURCE_REQUIRED' ? 'falta origen, queda pendiente' : 'queda pendiente';
+      } finally {
+        console.log(JSON.stringify({ request, type, status, durationMs: Date.now() - start }));
       }
     });
 
-    // Read state is not an ingestion checkpoint: retries reuse the message idempotency key.
-    if (completed === thread.getMessageCount()) {
-      thread.addLabel(context.processedLabel);
-      thread.removeLabel(context.pendingLabel);
-      console.log(`Thread ${thread.getId()} procesado: ${completed} mensaje(s) completados.`);
-    } else {
-      console.warn(`Thread ${thread.getId()} sigue pendiente: ${completed}/${thread.getMessageCount()} mensaje(s) completados.`);
+    // Gmail labels are per thread. A transport failure must not strand the
+    // successful messages or move an unknown bank notice to Processed.
+    if (review) {
+      thread.addLabel(context.reviewLabel);
+      thread.removeLabel(context.processedLabel);
     }
+    if (retry || messages.length !== thread.getMessageCount()) return;
+    if (!review) {
+      thread.addLabel(context.processedLabel);
+      thread.removeLabel(context.reviewLabel);
+    }
+    thread.removeLabel(context.pendingLabel);
   });
-
-  console.log('Procesamiento de correos finalizado.');
+  console.log(JSON.stringify(totals));
 }
 
 function buildRuntimeContext() {
@@ -64,6 +77,7 @@ function buildRuntimeContext() {
     ingestUrl,
     ingestToken,
     targets,
+    reviewLabel: getOrCreateLabel(CONFIG.reviewLabelName),
     pendingLabel: getOrCreateLabel(CONFIG.pendingLabelName),
     processedLabel: getOrCreateLabel(CONFIG.processedLabelName)
   };
@@ -84,7 +98,9 @@ function resolveDestination(consumption, targets) {
     const bank = normalizeCardAlias(consumption.destinationBank).replace(/\s+/g, ' ').replace(/^BANCO /, '');
     const destinationAccountId = resolveBankTarget(targets.bankAccounts, `${bank}:${consumption.destinationAccountNumber}`, consumption.currency);
     if (destinationAccountId && !accountId) {
-      throw new Error('Falta configurar la cuenta origen para una transferencia a otra cuenta propia.');
+      const error = new Error('Falta la cuenta origen.');
+      error.code = 'SOURCE_REQUIRED';
+      throw error;
     }
     return {
       accountId,
@@ -125,6 +141,7 @@ function buildWalletIngestionPayload(thread, message, consumption, targets) {
       sourceLabel: consumption.sourceLabel || '',
       occurredAt: consumption.date.toISOString(),
       amount: consumption.amount,
+      suggestedInstallments: consumption.suggestedInstallments,
       currency: consumption.currency,
       merchantRaw: consumption.merchant,
       cardAlias: consumption.cardAlias || '',
@@ -148,10 +165,21 @@ function sendWalletIngestionEvent(context, payload) {
     muteHttpExceptions: true
   });
   const code = response.getResponseCode();
-  if (code >= 200 && code < 300) {
-    return { status: code, body: response.getContentText() };
+  const headers = response.getHeaders();
+  const key = Object.keys(headers).find(k => k.toLowerCase() === 'content-type');
+  const mime = key && String(headers[key]).split(';')[0].trim().toLowerCase();
+  if ((code !== 200 && code !== 201) || mime !== 'application/json') {
+    throw new Error('Entrega sin confirmar.');
   }
-  throw new Error(`Wallet respondió HTTP ${code}: ${response.getContentText()}`);
+  const envelope = JSON.parse(response.getContentText());
+  const status = envelope && envelope.data && envelope.data.status;
+  const expected = code === 201
+    ? ['created', 'needs_review']
+    : ['already_processed', 'duplicate', 'ignored'];
+  if (!envelope || envelope.error !== null || expected.indexOf(status) === -1) {
+    throw new Error('Respuesta de Wallet sin confirmar.');
+  }
+  return status;
 }
 
 function getOrCreateLabel(name) {

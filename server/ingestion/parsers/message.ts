@@ -8,11 +8,24 @@ import type { MailMessage } from "./types.js";
 export function messageBody(message: MailMessage) {
   return normalizeText(message.plainBody || htmlToText(message.htmlBody));
 }
-export function messageMatchesItau(message: MailMessage) {
+function isBankSender(message: MailMessage) {
   const from = String(message.from || "").trim();
   const address = from.match(/<([^<>]+)>\s*$/);
-  if ((address ? address[1]!.trim() : from).toLowerCase() !== "comunicaciones@itau.com.uy")
-    return null;
+  return (address ? address[1]!.trim() : from).toLowerCase() === "comunicaciones@itau.com.uy";
+}
+
+// Called only when none of the parsers accepted the notice. Restrict the
+// allowlist to known non-purchase messages, never guess a transaction.
+export function unrecognizedBankNotice(message: MailMessage) {
+  return (
+    isBankSender(message) &&
+    !["NEWSLETTER", "AVISO DE DEVOLUCION", "PAGO DE TARJETA RECIBIDO"].includes(
+      normalizeCardAlias(message.subject),
+    )
+  );
+}
+export function messageMatchesItau(message: MailMessage) {
+  if (!isBankSender(message)) return null;
   const subject = normalizeCardAlias(message.subject);
   if (subject.includes("AVISO DE CONSUMO APROBADO CON TARJETA DE CREDITO")) return "credit_card";
   if (subject.includes("AVISO DE CONSUMO APROBADO CON TARJETA DE DEBITO")) return "debit";

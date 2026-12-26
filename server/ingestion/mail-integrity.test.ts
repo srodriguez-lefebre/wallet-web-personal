@@ -579,7 +579,7 @@ test("the Itau mail flow preserves leading destination zeroes and records an out
         },
       ],
     },
-    () => ({ status: 201, body: '{"data":{"status":"created"}}' }),
+    () => ({ status: 201, body: '{"data":{"status":"created"},"error":null}' }),
   );
   const event = mailIngestionSchema.parse(parsed.deliveries[0]!.payload);
   expect((await processMailIngestion(createDb(), event)).status).toBe("created");
@@ -623,7 +623,7 @@ test.each([true, false])(
           },
         ],
       },
-      () => ({ status: 201, body: '{"data":{"status":"created"}}' }),
+      () => ({ status: 201, body: '{"data":{"status":"created"},"error":null}' }),
     );
     expect(parsed.deliveries).toHaveLength(1);
     const event = mailIngestionSchema.parse(parsed.deliveries[0]!.payload);

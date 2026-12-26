@@ -1,3 +1,4 @@
+import { installmentHint } from "../../../shared/mail-installments.js";
 import { parseAmount, parseBankCurrency } from "../../../shared/mail-normalization.js";
 import { messageBody, messageMatchesAutomationWallet } from "./message.js";
 
@@ -18,6 +19,7 @@ function parseMatch(message: MailMessage, body: string): NormalizedTransaction {
     source: "automation_wallet",
     sourceLabel: "Auto Wallet",
     paymentType: "credit_card",
+    ...(installmentHint(body) ? { suggestedInstallments: installmentHint(body) } : {}),
     amount: parseAmount(amount[2]!),
     currency: parseBankCurrency(amount[1]! || "UYU"),
     merchant: merchant[1]!.trim(),

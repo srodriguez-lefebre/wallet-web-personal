@@ -28,6 +28,7 @@ export interface MailRunInput {
 export interface MailResponse {
   status: number;
   body: string;
+  contentType?: string;
 }
 export interface MailRunResult {
   threads: SimulatedThread[];
@@ -52,6 +53,7 @@ export function runMailAutomation(
     WALLET_TARGETS_JSON: JSON.stringify(input.targets),
   };
   const context = {
+    Utilities: { getUuid: () => randomUUID() },
     console: Object.fromEntries(
       ["log", "warn", "error"].map((level) => [
         level,
@@ -120,6 +122,9 @@ export function runMailAutomation(
           ...response,
         });
         return {
+          getHeaders: () => ({
+            "Content-Type": response.contentType ?? "application/json; charset=utf-8",
+          }),
           getResponseCode: () => response.status,
           getContentText: () => response.body,
         };
@@ -170,6 +175,7 @@ export function runMailWorker(input: MailRunInput): Promise<MailRunResult> {
     });
   });
 }
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { Worker } from "node:worker_threads";

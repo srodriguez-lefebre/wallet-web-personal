@@ -1,4 +1,5 @@
 export * from "../shared/mail-normalization.js";
+export { unrecognizedBankNotice } from "../server/ingestion/parsers/message.js";
 export { parseEmail } from "../server/ingestion/parsers/index.js";
 export { parse as parseItauConsumptionEmail } from "../server/ingestion/parsers/itau-credit.js";
 export { parse as parseItauDebitEmail } from "../server/ingestion/parsers/itau-debit.js";

@@ -38,7 +38,8 @@ var WalletMail = (() => {
     parseItauPaymentEmail: () => parse4,
     parseItauTransferEmail: () => parse3,
     pickLongestMerchantMatch: () => pickLongestMerchantMatch,
-    trimTrailingFormatAsterisk: () => trimTrailingFormatAsterisk
+    trimTrailingFormatAsterisk: () => trimTrailingFormatAsterisk,
+    unrecognizedBankNotice: () => unrecognizedBankNotice
   });
 
   // shared/mail-normalization.ts
@@ -135,11 +136,16 @@ var WalletMail = (() => {
   function messageBody(message) {
     return normalizeText(message.plainBody || htmlToText(message.htmlBody));
   }
-  function messageMatchesItau(message) {
+  function isBankSender(message) {
     const from = String(message.from || "").trim();
     const address = from.match(/<([^<>]+)>\s*$/);
-    if ((address ? address[1].trim() : from).toLowerCase() !== "comunicaciones@itau.com.uy")
-      return null;
+    return (address ? address[1].trim() : from).toLowerCase() === "comunicaciones@itau.com.uy";
+  }
+  function unrecognizedBankNotice(message) {
+    return isBankSender(message) && !["NEWSLETTER", "AVISO DE DEVOLUCION", "PAGO DE TARJETA RECIBIDO"].includes(normalizeCardAlias(message.subject));
+  }
+  function messageMatchesItau(message) {
+    if (!isBankSender(message)) return null;
     const subject = normalizeCardAlias(message.subject);
     if (subject.includes("AVISO DE CONSUMO APROBADO CON TARJETA DE CREDITO")) return "credit_card";
     if (subject.includes("AVISO DE CONSUMO APROBADO CON TARJETA DE DEBITO")) return "debit";
@@ -149,6 +155,15 @@ var WalletMail = (() => {
   }
   function messageMatchesAutomationWallet(body) {
     return /Tarjeta\s*\/\s*Pase\s*:/i.test(body) && /Nombre\s*\/\s*Contraparte\s*:/i.test(body) && /Monto\s*:/i.test(body);
+  }
+
+  // shared/mail-installments.ts
+  function installmentHint(body) {
+    const lines = body.split(/[\n|]/).map((line) => line.replaceAll("*", "").trim()).filter((line) => /^(?:cantidad\s+de\s+)?cuotas?\b/i.test(line));
+    if (lines.length !== 1) return void 0;
+    const match = /^(?:cantidad\s+de\s+)?cuotas\s*:\s*(\d{1,2})\.?$/i.exec(lines[0]);
+    const count = Number(match == null ? void 0 : match[1]);
+    return count >= 2 && count <= 60 ? count : void 0;
   }
 
   // server/ingestion/parsers/itau-credit.ts
@@ -169,6 +184,7 @@ var WalletMail = (() => {
       source: "itau_credit_card",
       sourceLabel: "Auto Itaú",
       paymentType: "credit_card",
+      ...installmentHint(body) ? { suggestedInstallments: installmentHint(body) } : {},
       amount: parseAmount(amount[1]),
       currency: parseBankCurrency(amount[2]),
       merchant: trimTrailingFormatAsterisk(merchant[1]),
@@ -304,6 +320,7 @@ var WalletMail = (() => {
       source: "automation_wallet",
       sourceLabel: "Auto Wallet",
       paymentType: "credit_card",
+      ...installmentHint(body) ? { suggestedInstallments: installmentHint(body) } : {},
       amount: parseAmount(amount[2]),
       currency: parseBankCurrency(amount[1] || "UYU"),
       merchant: merchant[1].trim(),

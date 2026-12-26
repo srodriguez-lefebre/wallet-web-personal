@@ -4,6 +4,7 @@ import { and, eq, gte, isNull, lt, lte, ne, sql } from "drizzle-orm";
 
 import { categoryReferenceQueries } from "../db/category-references.js";
 import { roundMoney, scaleMoney } from "../../shared/money.js";
+import { suggestionNote } from "../../shared/mail-installments.js";
 import { categoryImportWarning } from "../../shared/record-review.js";
 import { type DbClient } from "../db/client.js";
 import { prepareRecordGoalWrites } from "../db/index.js";
@@ -302,7 +303,10 @@ export async function processMailIngestion(
     const categoryRequiresReview = !isTransfer && category.needsReview;
     if (categoryRequiresReview && category.source !== "user_suggestion")
       warnings.push(categoryImportWarning);
+    const hint = isCredit ? input.transaction.suggestedInstallments : undefined;
+    if (hint) warnings.push(suggestionNote(hint));
     const requiresReview =
+      Boolean(hint) ||
       accountWasInvalid ||
       cardWasInvalid ||
       (isCredit ? !card : !account) ||

@@ -1,3 +1,4 @@
+import { installmentHint } from "../../../shared/mail-installments.js";
 import {
   parseAmount,
   parseBankCurrency,
@@ -24,6 +25,7 @@ function parseMatch(message: MailMessage, body: string): NormalizedTransaction {
     source: "itau_credit_card",
     sourceLabel: "Auto Itaú",
     paymentType: "credit_card",
+    ...(installmentHint(body) ? { suggestedInstallments: installmentHint(body) } : {}),
     amount: parseAmount(amount[1]!),
     currency: parseBankCurrency(amount[2]!),
     merchant: trimTrailingFormatAsterisk(merchant[1]!),

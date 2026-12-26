@@ -40,7 +40,7 @@ const input: MailRunInput = {
   targets: { cards: { "1234": { creditCardId: "card-test" } } },
   threads: [{ id: "thread-test", labels: ["Wallet/Pendiente"], messages: [credit] }],
 };
-const ok = () => ({ status: 201, body: '{"data":{"status":"created"}}' });
+const ok = () => ({ status: 201, body: '{"data":{"status":"created"},"error":null}' });
 function mail(...messages: SimulatedMessage[]): MailRunInput {
   const value = structuredClone(input);
   value.threads[0]!.messages = structuredClone(messages);
@@ -54,7 +54,10 @@ test("sample Visa debit 9071 is routed to Banco using the configured debit map",
     body: "Se aprobo un consumo de su tarjeta Visa terminada en 9071. Realizado en MERPAGO*TESTSHOP23 Monto: 257.60 Pesos. Si no fuiste tú comunícate al 1784.",
   });
   const sampleTargets = JSON.parse(
-    readFileSync(new URL("../../mail-service/bank-account-targets.example.json", import.meta.url), "utf8"),
+    readFileSync(
+      new URL("../../mail-service/bank-account-targets.example.json", import.meta.url),
+      "utf8",
+    ),
   );
   value.targets = { ...value.targets, ...sampleTargets, defaultAccountId: "must-not-use" };
   const result = runMailAutomation(value, ok);
@@ -125,7 +128,10 @@ test("Pago realizado uses the existing sample savings origin configuration", () 
     body: payment.body.replace("9073", "9072").replace("$ 1050.55.", "USD 15.20."),
   });
   value.targets.bankAccounts = JSON.parse(
-    readFileSync(new URL("../../mail-service/bank-account-targets.example.json", import.meta.url), "utf8"),
+    readFileSync(
+      new URL("../../mail-service/bank-account-targets.example.json", import.meta.url),
+      "utf8",
+    ),
   ).bankAccounts;
   expect(runMailAutomation(value, ok).deliveries[0]!.payload).toMatchObject({
     destination: { accountId: "00000000-0000-4000-8000-000000000072" },
@@ -463,7 +469,7 @@ test("mixed ignored, successful and failed messages close only after idempotent 
   expect(failed.threads[0]!.messages.map((message) => message.isRead)).toEqual([true, true, false]);
   const retried = runMailAutomation({ ...value, threads: failed.threads }, () => ({
     status: 200,
-    body: '{"data":{"status":"duplicate"}}',
+    body: '{"data":{"status":"duplicate"},"error":null}',
   }));
   expect(retried.threads[0]!.labels).toEqual(["Wallet/Procesado"]);
   expect(retried.threads[0]!.messages.every((message) => message.isRead)).toBe(true);
@@ -596,3 +602,53 @@ test.each(["*44.00* *USD*", "*44.00 USD*", "*USD 44.00*"])(
     expect(result.threads[0]!.labels).toEqual(["Wallet/Procesado"]);
   },
 );
+
+test("a new bank subject is quarantined, not marked read or delivered", () => {
+  const first = runMailAutomation(mail({ ...credit, subject: "Nueva autorización de compra" }), ok);
+  expect(first.deliveries).toHaveLength(0);
+  expect(first.threads[0]?.labels).toEqual(["Wallet/Revisar"]);
+  expect(first.threads[0]?.messages[0]?.isRead).toBe(false);
+  expect(runMailAutomation({ ...input, threads: first.threads }, ok).deliveries).toHaveLength(0);
+});
+
+test("a mixed thread keeps review separate from technical retries", () => {
+  const value = mail({ ...credit, id: "a", subject: "Cargo nuevo" }, credit);
+  const result = runMailAutomation(value, () => ({ status: 503, body: "secret failure" }));
+  expect(result.threads[0]?.labels).toEqual(["Wallet/Pendiente", "Wallet/Revisar"]);
+  expect(result.logs.join(" ")).not.toMatch(/secret failure|message-test|MARKET|1234/);
+  const done = runMailAutomation({ ...value, threads: result.threads }, ok);
+  expect(done.threads[0]?.labels).toEqual(["Wallet/Revisar"]);
+  expect(done.threads[0]?.messages.map((m) => m.isRead)).toEqual([false, true]);
+});
+
+test.each([
+  { status: 200, body: "<html>Sign in</html>" },
+  { status: 200, body: '{"data":{"status":"duplicate"},"error":null}', contentType: "text/html" },
+  { status: 201, body: '{"data":{"status":"created"},"error":{"code":"ERROR"}}' },
+  { status: 200, body: '{"data":{"status":"new"},"error":null}' },
+  { status: 201, body: '{"data":{"status":"created"}}' },
+  { status: 200, body: '{"data":{"status":"created"},"error":null}' },
+  { status: 204, body: "" },
+])("invalid HTTP acknowledgement leaves mail pending %#", (response) => {
+  const result = runMailAutomation(input, () => response);
+  expect(result.threads[0]?.labels).toEqual(["Wallet/Pendiente"]);
+  expect(result.threads[0]?.messages[0]?.isRead).toBe(false);
+});
+
+test.each([
+  ["Cuotas: 6", 6],
+  ["Cantidad de cuotas: 12", 12],
+  ["Cuotas: 02", 2],
+  ["Cuota 2/6", undefined],
+  ["Cuotas: 2/6", undefined],
+  ["Cuotas: 6\nCuotas: 3", undefined],
+  ["6 cuotas sin interés", undefined],
+  ["Cuotas: 1", undefined],
+  ["Cuotas: 61", undefined],
+] as const)("only explicit, unambiguous counts are suggested (%s)", (suffix, count) => {
+  const result = runMailAutomation(mail({ ...credit, body: credit.body + "\n" + suffix }), ok);
+  const tx = (result.deliveries[0]?.payload as { transaction: { suggestedInstallments?: number } })
+    .transaction;
+  expect(tx.suggestedInstallments).toBe(count);
+  expect(result.logs.join(" ")).not.toMatch(/message-test|thread-test|TEST MARKET|1234|UYU/);
+});

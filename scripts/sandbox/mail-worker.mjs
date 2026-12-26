@@ -17,7 +17,7 @@ const result = runMailAutomation(workerData, (url, options) => {
     for await (const chunk of process.stdin) input += chunk;
     const { url, options } = JSON.parse(input);
     const response = await fetch(url, { method: 'POST', headers: { ...options.headers, 'Content-Type': 'application/json' }, body: options.payload, signal: AbortSignal.timeout(15000) });
-    process.stdout.write(JSON.stringify({ status: response.status, body: await response.text() }));
+    process.stdout.write(JSON.stringify({ status: response.status, contentType:response.headers.get('content-type') ?? '', body: await response.text() }));
   `,
     ],
     {
