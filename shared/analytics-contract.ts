@@ -6,6 +6,7 @@ export const analyticsQuerySchema = z
   .object({
     from: z.iso.date(),
     to: z.iso.date(),
+    spendingBasis: z.enum(["purchase", "statement"]).optional(),
     accountId: uuidSchema.optional(),
     timeZone: timeZoneSchema.default("America/Montevideo"),
   })
@@ -19,6 +20,7 @@ export const analyticsSummarySchema = z.object({
   to: z.iso.date(),
   timeZone: z.string(),
   primaryCurrency: currencySchema,
+  nextInstallments: z.array(z.object({ currency: currencySchema, amount: z.number() })).optional(),
   ...totals,
   unresolvedRecords: z.number().int().nonnegative(),
   categories: z.array(

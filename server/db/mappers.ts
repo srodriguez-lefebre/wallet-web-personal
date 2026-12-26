@@ -234,6 +234,7 @@ export function mapCreditCardRecord(
   return {
     id: row.id,
     creditCardId: row.creditCardId,
+    installment: row.installment ?? undefined,
     walletRecordId: nullToUndefined(row.walletRecordId),
     originalRecordId: nullToUndefined(row.originalRecordId),
     statementId: nullToUndefined(row.statementId),

@@ -42,7 +42,7 @@ export function creditCardRecordGuard(
     ) OR (
       ${input.kind} = 'refund' AND EXISTS (
         SELECT 1 FROM credit_card_records p WHERE p.id = ${input.originalRecordId ?? null}::uuid
-          AND p.credit_card_id = ${creditCardId}::uuid AND p.kind = 'purchase' AND p.deleted_at IS NULL
+          AND p.credit_card_id = ${creditCardId}::uuid AND p.kind = 'purchase' AND p.deleted_at IS NULL AND p.installment IS NULL
           AND p.currency = ${input.currency}
           AND p.exchange_rate_to_limit_currency = ${toNumeric(input.exchangeRateToLimitCurrency)}::numeric
           AND round(${toNumeric(input.amountInLimitCurrency)}::numeric, 2) = round(${toNumeric(input.amount)}::numeric * p.exchange_rate_to_limit_currency, 2)

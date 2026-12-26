@@ -115,6 +115,20 @@ export function DashboardView() {
         description="Interactive summary: each metric opens the related records or reports."
       />
 
+      {Boolean(report.totals.data.nextInstallments?.length) && (
+        <button
+          onClick={() => void navigate("/cards")}
+          className="mb-4 flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-sm transition hover:bg-primary/10"
+        >
+          <span>Installments due next month</span>
+          <strong>
+            {report.totals.data.nextInstallments
+              ?.map((item) => formatMoney(item.amount, item.currency))
+              .join("  /  ")}{" "}
+            &rarr;
+          </strong>
+        </button>
+      )}
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <MetricCard
           label="Balance"

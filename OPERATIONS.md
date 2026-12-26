@@ -9,6 +9,14 @@ Regla general: el código ejecutable y las migraciones versionadas son la fuente
 ejecutar migraciones, importaciones, scripts destructivos, deploys ni cambios de variables en
 Vercel sin una solicitud explícita, y nunca imprimir valores de secretos.
 
+## Precisión numérica
+
+En todo el repositorio, redondeá los valores numéricos que se presentan al usuario a un
+máximo de dos decimales. Aplicá la regla en la interfaz, los reportes y las exportaciones
+de consulta. Redondeá una sola vez al presentar el resultado y conservá la precisión
+necesaria en los cálculos intermedios, las cotizaciones guardadas y los respaldos
+restaurables. Para mostrar importes, usá `formatMoney` de `shared/money.ts`.
+
 ## Comportamiento desplegado
 
 La API persiste cuentas, records, categorías, settings, deudas y reglas
@@ -73,12 +81,12 @@ comportamiento desplegado.
 Las mejoras se verifican en el sandbox local. Publicarlas y aplicar migraciones
 en producción son pasos operativos separados.
 
-Query mantiene las lecturas por entidad en memoria y dentro de la sesión actual.
-No se guarda información financiera en localStorage. El arranque siembra la
-referencia y la primera página de Records; saldos, metas, reportes y tarjetas
-consumen agregados completos del servidor. Una página nunca representa todo el
-historial. Bloquear aborta solicitudes y elimina las cachés; una respuesta de la
-sesión anterior no puede repoblarlas.
+TanStack Query mantiene las lecturas por entidad en una caché en memoria por sesión.
+Al iniciar la sesión, el provider elimina la clave anterior `wallet-dataset-cache` de
+`localStorage`. El arranque siembra la referencia y la primera página de Records;
+saldos, metas, reportes y tarjetas consumen agregados completos del servidor. Una
+página nunca representa todo el historial. Bloquear aborta solicitudes y borra la
+caché de esa sesión.
 
 El repositorio está organizado por agregado bajo `server/db/`; las operaciones
 reciben la DB como primer argumento. El router crea como máximo un cliente por
@@ -88,6 +96,28 @@ ventana de quince minutos. Un desbloqueo válido no borra el contador global.
 El perfil por defecto conserva el formato y las sesiones existentes. La baseline
 aditiva `0022` prepara el esquema; la revocación y nuevos soft deletes siguen sin
 activar.
+
+## Cuotas de tarjeta
+
+Antes de publicar esta versión hay que verificar el preflight y aplicar, con autorización,
+`0027_card_installments`. Los reportes requieren la vista `spending_records`. La migración
+agrega metadatos opcionales a los movimientos de tarjeta y conserva las compras existentes.
+
+En Records o en los movimientos de una tarjeta activa, elegí **Set installments** sobre una
+compra guardada por su importe total. Verificá la moneda y el total del aviso antes de
+dividirlo. Elegí de 2 a 60 cuotas sin intereses y el cierre de inicio. El cronograma muestra
+los vencimientos. Los centésimos sobrantes se distribuyen entre las últimas cuotas.
+
+La compra conserva su identidad en Records y consume el límite completo. Las cuotas usan
+los pagos del estado de cuenta. La reserva bancaria de una compra vinculada se conserva.
+Dashboard y presupuestos usan el cierre para las compras de Records. Analytics también
+permite usar la fecha original. Los consumos exclusivos de Cards siguen fuera de Records.
+
+Para corregir un plan, abrí su etiqueta y cambiá el plazo o elegí **Switch to one charge**.
+Los pagos en los estados involucrados y las devoluciones impiden redistribuir la compra.
+Para devolver una compra sin pagos, primero restaurá el cargo único. No se admiten
+devoluciones automáticas de planes ya pagados en parte. El respaldo incluye el cronograma
+en `creditCardRecords`. Los planes de Investments permanecen independientes.
 
 ## Tipos de categoría
 
@@ -555,9 +585,6 @@ En la transición desactivada, una fecha legacy explícita permite introducir el
 secreto independiente manteniendo las firmas anteriores hasta el plazo. No
 desplegar estados intermedios sin haber comprobado esa compatibilidad. El perfil
 está probado con dos sesiones sintéticas y queda desactivado hasta aprobación.
-La caché de referencia legacy que requiere sub deja de persistirse con tokens
-versionados; el cliente consulta la API normalmente y el paquete de caché por
-entidad retira esa persistencia.
 
 ### Transporte del cliente durante el refactor
 
@@ -602,10 +629,15 @@ anteriores siguen disponibles para los consumidores existentes.
 Los parsers TypeScript de Itaú (crédito, débito, transferencia y pago) y Automation
 Wallet comparten la normalización con Apps Script. `npm run mail:build` genera
 `mail-service/normalization.gs`; `npm run mail:check` comprueba sus bytes en CI.
-Copiar los tres archivos `.gs` versionados solamente después de verificar el backend
-desplegado y guardar un respaldo del proyecto correcto. El sandbox ejecuta esos
-archivos reales sin acceder a Gmail. No hacen falta cambios de triggers, scopes,
-propiedades ni credenciales para esta actualización.
+
+El 15 de noviembre de 2026 se cotejaron los tres archivos `.gs` guardados en
+`wallet-automation` con `mail-service/` del commit `f83a26f` (PR #13). En la pestaña
+Activadores se verificó que `processPendingEmails` seguía activo como activador
+basado en tiempo. La comprobación fue de solo lectura.
+
+Para futuras actualizaciones, verificar el backend desplegado y guardar un respaldo
+del proyecto correcto antes de copiar los archivos `.gs` versionados. El sandbox
+ejecuta esos archivos sin acceder a Gmail.
 
 La migración aditiva `0023_ingestion_policy_state` agrega políticas de categoría y
 estado operativo de proveedores. Las políticas usan `systemKey`; los aliases y las

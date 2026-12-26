@@ -124,8 +124,8 @@ export function cardStatementSyncQueries(db: Db, creditCardId: string, now = new
   );
   const candidates = sql`WITH base AS (
     SELECT r.id,r.credit_card_id,c.closing_day,c.due_day,
-      r.occurred_at AT TIME ZONE 'UTC' AS occurred_utc,
-      date_trunc('month',r.occurred_at AT TIME ZONE 'UTC') AS month_start
+      coalesce((r.installment->>'close')::timestamptz,r.occurred_at) AT TIME ZONE 'UTC' AS occurred_utc,
+      date_trunc('month',coalesce((r.installment->>'close')::timestamptz,r.occurred_at) AT TIME ZONE 'UTC') AS month_start
     FROM credit_card_records r JOIN credit_cards c ON c.id=r.credit_card_id
     WHERE r.credit_card_id=${creditCardId}::uuid AND r.statement_id IS NULL AND r.deleted_at IS NULL
   ), closing AS (

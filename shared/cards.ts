@@ -65,7 +65,7 @@ export function creditCardCycleDates(card: CreditCard, asOf: Date) {
 
 // Refunds release payment credit for the other purchases on the same statement.
 // Reapply the statement's payment pool to net purchases in stable FIFO order.
-function creditCardRemainingPurchases(
+export function creditCardRemainingPurchases(
   movements: Array<{
     id: string;
     kind: "purchase" | "refund";
@@ -76,6 +76,7 @@ function creditCardRemainingPurchases(
     exchangeRateToLimitCurrency: number;
     currency: CurrencyCode;
     occurredAt: string;
+    installment?: { close: string };
   }>,
   payments: WalletDataset["creditCardPayments"],
   allocations: WalletDataset["creditCardPaymentAllocations"],
@@ -108,7 +109,11 @@ function creditCardRemainingPurchases(
       return {
         ...purchase,
         paidInLimitCurrency: used,
-        remaining: Math.max(0, net - used) / purchase.exchangeRateToLimitCurrency,
+        remaining:
+          Math.max(0, net - used) /
+          (purchase.installment
+            ? purchase.amountInLimitCurrency / purchase.amount
+            : purchase.exchangeRateToLimitCurrency),
       };
     });
 }
@@ -194,6 +199,7 @@ export function cardFinancialMovements(dataset: WalletDataset, card: CreditCard)
     .filter((record) => !linkedWalletIds.has(record.id))
     .map((record) => ({
       ...record,
+      installment: undefined,
       kind: record.type === "income" ? ("refund" as const) : ("purchase" as const),
       amountInLimitCurrency:
         record.amountInLimitCurrency ?? record.amount * (record.exchangeRateToLimitCurrency ?? 1),
@@ -238,7 +244,7 @@ export function calculateCreditCardSummary(
   const currentCycle = aggregateCurrencyAmounts(
     movements
       .filter((record) => {
-        const occurredAt = parseISO(record.occurredAt);
+        const occurredAt = parseISO(record.installment?.close ?? record.occurredAt);
         return (
           !isBefore(occurredAt, dates.currentCycleStart) &&
           !isAfter(occurredAt, dates.currentCycleEnd)
@@ -251,7 +257,10 @@ export function calculateCreditCardSummary(
   );
   const statementDue = aggregateCurrencyAmounts(
     remainingPurchases
-      .filter((record) => !isAfter(parseISO(record.occurredAt), dates.lastClosingDate))
+      .filter(
+        (record) =>
+          !isAfter(parseISO(record.installment?.close ?? record.occurredAt), dates.lastClosingDate),
+      )
       .map((record) => ({ currency: record.currency, amount: record.remaining })),
   );
   const purchaseLimitAmount = movements.reduce(

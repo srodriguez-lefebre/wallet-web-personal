@@ -139,9 +139,23 @@ export const cardPaymentResponseSchema = creditCardPaymentSchema.safeExtend({
   statementId: uuidSchema.optional(),
 });
 
+export const installmentSchema = z.object({
+  root: uuidSchema,
+  number: z.number().int().positive(),
+  count: z.number().int().min(2).max(60),
+  total: positiveMoneySchema,
+  limitTotal: positiveMoneySchema,
+  accountTotal: positiveMoneySchema.optional(),
+  linked: z.boolean(),
+  close: z.iso.datetime(),
+  due: z.iso.datetime(),
+  deferred: z.boolean(),
+});
+export type CardInstallment = z.infer<typeof installmentSchema>;
 export const cardRecordResponseSchema = creditCardRecordSchema.safeExtend({
   ...id,
   creditCardId: uuidSchema,
+  installment: installmentSchema.optional(),
   walletRecordId: uuidSchema.optional(),
   statementId: uuidSchema.optional(),
 });

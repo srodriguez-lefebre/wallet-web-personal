@@ -3,6 +3,7 @@ import { formatMoney } from "@shared/money";
 import { paymentStatusLabels, paymentTypeLabels, recordTypeLabels } from "@shared/constants";
 import { findExchangeRate } from "@shared/money";
 import { Copy, Edit3, Plus, Save, Trash2, X } from "lucide-react";
+import { useId } from "react";
 
 import type { CurrencyCode, PaymentStatus, PaymentType, RecordType } from "@shared/types";
 import type { useRecordForm } from "./use-record-form";
@@ -22,11 +23,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { CategoryField } from "@/components/ui/form/wallet-fields";
+import { InstallmentButton } from "@/features/cards/Installments";
 import { ImportHistory } from "@/components/wallet/record-import-history";
 import { finishAction } from "@/lib/async-event";
 import { dateTimeInputToIso } from "@/lib/date-input";
 import { defaultRecordAccountId as defaultAccountId } from "@/lib/record-draft";
-import { limitDecimalPlaces } from "@/lib/utils";
+import { cn, limitDecimalPlaces } from "@/lib/utils";
 
 function dateTimeLocalToIso(value: string) {
   return value ? dateTimeInputToIso(value) : new Date().toISOString();
@@ -105,6 +107,14 @@ export function RecordFormDialog({ model }: { model: ReturnType<typeof useRecord
     changeSourceAccount,
     changeDestinationAccount,
   } = model;
+  const paymentId = useId();
+  const installmentCard =
+    editingRecord?.linkedCardRecordKind === "purchase" &&
+    editingRecord.creditCardId === creditCardId &&
+    type === "expense" &&
+    paymentStatus !== "cancelled"
+      ? dataset.creditCards.find((card) => card.id === creditCardId && card.isActive)
+      : undefined;
   return (
     <Dialog
       open={isRecordDialogOpen}
@@ -363,48 +373,64 @@ export function RecordFormDialog({ model }: { model: ReturnType<typeof useRecord
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block space-y-2">
-                <span className="text-sm font-medium">Payment type</span>
-                <select
-                  disabled={Boolean(editingLinkedRefund)}
-                  value={creditCardId ? `card:${creditCardId}` : paymentType}
-                  onChange={(event) => {
-                    const value = event.target.value;
-                    if (value.startsWith("card:")) {
-                      const nextCardId = value.slice(5);
-                      const card = dataset.creditCards.find((item) => item.id === nextCardId);
-                      setCreditCardId(nextCardId);
-                      setPaymentType("credit");
-                      changeCurrency(card?.limitCurrency ?? "UYU");
-                      setExchangeRateToLimitCurrency("1");
-                      return;
+              <div className="min-w-0 space-y-2">
+                <label htmlFor={paymentId} className="text-sm font-medium">
+                  Payment type
+                </label>
+                <div className="flex gap-2">
+                  <select
+                    id={paymentId}
+                    disabled={Boolean(editingLinkedRefund)}
+                    value={creditCardId ? `card:${creditCardId}` : paymentType}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      if (value.startsWith("card:")) {
+                        const nextCardId = value.slice(5);
+                        const card = dataset.creditCards.find((item) => item.id === nextCardId);
+                        setCreditCardId(nextCardId);
+                        setPaymentType("credit");
+                        changeCurrency(card?.limitCurrency ?? "UYU");
+                        setExchangeRateToLimitCurrency("1");
+                        return;
+                      }
+                      setCreditCardId("");
+                      setPaymentType(value as PaymentType);
+                      const nextAccountId = accountId || defaultAccountId(dataset);
+                      setAccountId(nextAccountId);
+                      const account = dataset.accounts.find((item) => item.id === nextAccountId);
+                      if (account) changeCurrency(account.currency);
+                    }}
+                    className={
+                      installmentCard
+                        ? cn(fieldClassName, "min-w-0 flex-1 px-2 text-[13px]")
+                        : fieldClassName
                     }
-                    setCreditCardId("");
-                    setPaymentType(value as PaymentType);
-                    const nextAccountId = accountId || defaultAccountId(dataset);
-                    setAccountId(nextAccountId);
-                    const account = dataset.accounts.find((item) => item.id === nextAccountId);
-                    if (account) changeCurrency(account.currency);
-                  }}
-                  className={fieldClassName}
-                >
-                  <option value="cash">{paymentTypeLabels.cash}</option>
-                  <option value="debit">{paymentTypeLabels.debit}</option>
-                  {dataset.creditCards
-                    .filter(
-                      (card) =>
-                        (type === "expense" && card.isActive) ||
-                        (editingLinkedRefund && card.id === creditCardId),
-                    )
-                    .map((card) => (
-                      <option key={card.id} value={`card:${card.id}`}>
-                        Credit **** {card.lastFour} - {card.name}
-                      </option>
-                    ))}
-                  <option value="transfer">{paymentTypeLabels.transfer}</option>
-                  <option value="other">{paymentTypeLabels.other}</option>
-                </select>
-              </label>
+                  >
+                    <option value="cash">{paymentTypeLabels.cash}</option>
+                    <option value="debit">{paymentTypeLabels.debit}</option>
+                    {dataset.creditCards
+                      .filter(
+                        (card) =>
+                          (type === "expense" && card.isActive) ||
+                          (editingLinkedRefund && card.id === creditCardId),
+                      )
+                      .map((card) => (
+                        <option key={card.id} value={`card:${card.id}`}>
+                          Credit **** {card.lastFour} - {card.name}
+                        </option>
+                      ))}
+                    <option value="transfer">{paymentTypeLabels.transfer}</option>
+                    <option value="other">{paymentTypeLabels.other}</option>
+                  </select>
+                  {installmentCard && editingRecord && (
+                    <InstallmentButton
+                      card={installmentCard}
+                      walletId={editingRecord.id}
+                      runAction={model.runAction}
+                    />
+                  )}
+                </div>
+              </div>
               {type !== "transfer" ? (
                 <div className="space-y-2">
                   <span className="text-sm font-medium">Goals</span>

@@ -63,7 +63,7 @@ export function accountBalanceMetricsSql(cutoff: SQL, now: Date, accountId?: str
     GROUP BY m.goal_id,m.account_id,m.currency
   ), balances AS (
     SELECT a.id,a.currency,a.initial_balance+d.delta
-      +coalesce((SELECT sum(CASE WHEN m.kind='refund' THEN m.account_amount ELSE -m.account_amount END) FROM movements m WHERE m.account_id=a.id AND m.account_impact_at_creation AND m.wallet_record_id IS NULL AND m.account_amount IS NOT NULL),0)
+      +coalesce((SELECT sum(CASE WHEN m.kind='refund' THEN m.account_amount ELSE -m.account_amount END) FROM movements m WHERE m.account_id=a.id AND m.account_impact_at_creation AND m.wallet_record_id IS NULL AND coalesce(m.installment->>'linked','false') <> 'true' AND m.account_amount IS NOT NULL),0)
       +coalesce((SELECT amount FROM released WHERE account_id=a.id),0)
       -coalesce((SELECT sum(account_amount) FROM payments WHERE account_id=a.id AND account_amount IS NOT NULL),0) AS total,
       coalesce((SELECT sum(g.amount) FROM reservation_groups g WHERE g.account_id=a.id AND (prefs.cutoff IS NOT NULL OR g.amount>0.005)),0) AS reserved

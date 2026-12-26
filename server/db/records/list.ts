@@ -222,6 +222,25 @@ export async function listRecords(
           .select({
             walletRecordId: creditCardRecords.walletRecordId,
             kind: creditCardRecords.kind,
+            installment: creditCardRecords.installment,
+            // Match the card ledger's FIFO allocation across the whole statement,
+            // including purchases outside this page and excluding future payments.
+            paid: sql<number | null>`CASE WHEN ${creditCardRecords.installment} IS NOT NULL THEN (
+              SELECT count(*)::int FROM credit_card_records part
+              WHERE part.installment IS NOT NULL AND part.deleted_at IS NULL
+                AND part.installment->>'root' = ${creditCardRecords.id}::text
+                AND part.statement_id IS NOT NULL
+                AND (SELECT sum(coalesce((SELECT sum(a.amount_in_limit_currency)
+                     FROM credit_card_payment_allocations a WHERE a.payment_id=pay.id),pay.amount_in_limit_currency))
+                     FROM credit_card_payments pay WHERE pay.statement_id=part.statement_id
+                       AND pay.deleted_at IS NULL AND pay.occurred_at<=${new Date().toISOString()}::timestamptz)
+                 >= (SELECT sum(greatest(0,p.amount_in_limit_currency-coalesce((
+                       SELECT sum(r.amount_in_limit_currency) FROM credit_card_records r
+                       WHERE r.original_record_id=p.id AND r.kind='refund' AND r.deleted_at IS NULL
+                     ),0))) FROM credit_card_records p
+                     WHERE p.statement_id=part.statement_id AND p.kind='purchase' AND p.deleted_at IS NULL
+                       AND (p.occurred_at,p.id)<=(part.occurred_at,part.id))
+            ) END`,
           })
           .from(creditCardRecords)
           .where(
@@ -235,6 +254,7 @@ export async function listRecords(
   ]);
   const tagIdsByRecord = groupIds(recordTagRows, "recordId", "tagId");
   const goalAssociationsByRecord = groupGoalAssociations(recordGoalRows);
+  const links = new Map(linkedRows.map((row) => [row.walletRecordId, row] as const));
   const linkedKinds = new Map(
     linkedRows.map((row) => [
       row.walletRecordId,
@@ -245,6 +265,8 @@ export async function listRecords(
   return {
     items: pageRows.map((record) => ({
       ...mapRecord(record, tagIdsByRecord, goalAssociationsByRecord),
+      installmentCount: links.get(record.id)?.installment?.count,
+      installmentsPaid: links.get(record.id)?.paid ?? undefined,
       linkedCardRecordKind: linkedKinds.get(record.id),
       suggestedCategoryId: suggestions.get(record.id),
     })),

@@ -29,6 +29,8 @@ export function translateDatabaseError(error: unknown, operation: "write" | "del
       : referenceNotFoundError();
   }
   if (details.code === "22P02") return validationError("Invalid identifier");
+  if (details.constraint === "card_installment_locked")
+    return conflictError("Remove installments before changing this purchase");
   if (details.code === "23514")
     return validationError(
       "La operación no respeta las monedas o los importes del historial financiero",

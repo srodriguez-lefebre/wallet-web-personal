@@ -101,7 +101,7 @@ export async function payCreditCardStatement(
       ), allocations AS (
         INSERT INTO credit_card_payment_allocations
           (payment_id, credit_card_record_id, amount, amount_in_limit_currency)
-        SELECT payment.id, d.id, d.allocated / d.exchange_rate_to_limit_currency, d.allocated
+        SELECT payment.id, d.id, CASE WHEN d.installment IS NOT NULL THEN d.allocated*d.amount/nullif(d.amount_in_limit_currency,0) ELSE d.allocated / d.exchange_rate_to_limit_currency END, d.allocated
         FROM drafts d CROSS JOIN payment WHERE d.allocated > 0 RETURNING id
       ), status_update AS (
         UPDATE credit_card_statements s SET

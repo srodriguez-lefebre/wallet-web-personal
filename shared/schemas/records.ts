@@ -231,6 +231,8 @@ export const walletRecordResponseSchema = z.object({
   importHistory: z.array(z.string()).optional(),
   suggestedCategoryId: uuidSchema.optional(),
   merchantCorrection: merchantCorrectionSchema.optional(),
+  installmentCount: z.number().int().optional(),
+  installmentsPaid: z.number().int().nonnegative().optional(),
   linkedCardRecordKind: z.enum(["purchase", "refund"]).optional(),
 });
 

@@ -168,6 +168,42 @@ export const walletBackupSchema = walletDatasetSchema
       if (value && !ids.get(collection)?.has(value))
         ctx.addIssue({ code: "custom", path, message: `Missing ${collection} reference` });
     };
+    const plans = new Map<string, typeof dataset.creditCardRecords>();
+    for (const item of dataset.creditCardRecords) {
+      if (!item.installment || item.deletedAt) continue;
+      const group = plans.get(item.installment.root) ?? [];
+      group.push(item);
+      plans.set(item.installment.root, group);
+    }
+    for (const [id, parts] of plans) {
+      parts.sort((a, b) => a.installment!.number - b.installment!.number);
+      const first = parts[0]!,
+        plan = first.installment!;
+      const sum = (key: "amount" | "amountInLimitCurrency" | "accountAmount") =>
+        parts.reduce((n, row) => n + Math.round((row[key] ?? 0) * 100), 0);
+      if (
+        first.id !== id ||
+        parts.length !== plan.count ||
+        sum("amount") !== Math.round(plan.total * 100) ||
+        sum("amountInLimitCurrency") !== Math.round(plan.limitTotal * 100) ||
+        sum("accountAmount") !== Math.round((plan.accountTotal ?? 0) * 100) ||
+        parts.some(
+          (part, i) =>
+            part.kind !== "purchase" ||
+            part.creditCardId !== first.creditCardId ||
+            part.currency !== first.currency ||
+            part.installment!.number !== i + 1 ||
+            part.installment!.count !== plan.count ||
+            part.installment!.linked !== Boolean(first.walletRecordId) ||
+            (i > 0 && !!part.walletRecordId),
+        )
+      )
+        ctx.addIssue({
+          code: "custom",
+          path: ["creditCardRecords"],
+          message: "Incomplete or inconsistent card installment schedule",
+        });
+    }
     dataset.cardMailSettings?.forEach((settings, index) => {
       reference("creditCards", settings.id, ["cardMailSettings", index, "id"]);
       reference("accounts", settings.accountId ?? undefined, [

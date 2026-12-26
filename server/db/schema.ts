@@ -19,6 +19,7 @@ import {
 import { mailSources } from "../../shared/mail-normalization.js";
 import { bankExchangeRateProfiles } from "../../shared/schemas/card-mail-settings.js";
 
+import type { CardInstallment } from "../../shared/schemas/cards.js";
 import type { MerchantCorrection } from "../../shared/types.js";
 
 export const accountTypeEnum = pgEnum("account_type", [
@@ -348,6 +349,7 @@ export const creditCardRecords = pgTable(
     creditCardId: uuid("credit_card_id")
       .notNull()
       .references(() => creditCards.id),
+    installment: jsonb("installment").$type<CardInstallment>(),
     walletRecordId: uuid("wallet_record_id")
       .unique()
       .references(() => records.id),

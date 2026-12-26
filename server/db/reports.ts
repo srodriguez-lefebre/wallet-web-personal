@@ -38,7 +38,7 @@ export async function getReportDetails(
       (${now.toISOString()}::timestamptz AT TIME ZONE ${input.timeZone})::date AS today,
       CASE WHEN ${input.periodMode}='month' THEN (${input.selectedMonth}||'-01')::date ELSE date_trunc('month',${input.to}::date)::date END AS runway_month
   ), scoped AS (
-    SELECT r.*, (r.occurred_at AT TIME ZONE ${input.timeZone})::date AS local_date FROM records r CROSS JOIN prefs WHERE r.deleted_at IS NULL AND ${scope}
+    SELECT r.*, (r.occurred_at AT TIME ZONE ${input.timeZone})::date AS local_date FROM ${input.spendingBasis === "purchase" ? sql`records` : sql`spending_records`} r CROSS JOIN prefs WHERE r.deleted_at IS NULL AND ${scope}
   ), valid AS (
     SELECT *,amount*exchange_rate_to_primary AS primary_amount FROM scoped WHERE payment_status<>'cancelled' AND exchange_rate_to_primary>0 AND exchange_rate_to_primary<>'NaN'::numeric
   ), periods AS (${reportPeriodsSql(input)}  ), days AS (

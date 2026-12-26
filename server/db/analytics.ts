@@ -26,7 +26,7 @@ export async function getAnalyticsSummary(db: Db, input: AnalyticsQuery): Promis
    SELECT coalesce((SELECT primary_currency FROM settings LIMIT 1),'UYU') AS currency,
      coalesce((SELECT include_hidden_accounts_in_reports FROM settings LIMIT 1),false) AS include_hidden
  ), filtered AS (
-   SELECT r.* FROM records r CROSS JOIN prefs
+   SELECT r.* FROM ${input.spendingBasis === "purchase" ? sql`records` : sql`spending_records`} r CROSS JOIN prefs
    WHERE r.deleted_at IS NULL AND r.payment_status<>'cancelled' AND ${accountFilter}
      AND r.occurred_at>=(${input.from}::date::timestamp AT TIME ZONE ${input.timeZone})
      AND r.occurred_at<((${input.to}::date+1)::timestamp AT TIME ZONE ${input.timeZone})
@@ -52,7 +52,7 @@ export async function getAnalyticsSummary(db: Db, input: AnalyticsQuery): Promis
    SELECT b.* FROM budgets b CROSS JOIN prefs WHERE b.is_active AND b.deleted_at IS NULL AND ${budgetFilter}
  ), budget_matches AS (
    SELECT b.id,r.id AS record_id,b.currency,
-     CASE WHEN b.goal_id IS NOT NULL THEN coalesce((SELECT allocated_amount FROM record_goals WHERE record_id=r.id AND goal_id=b.goal_id),r.amount) ELSE r.amount END AS amount,
+     CASE WHEN b.goal_id IS NOT NULL THEN coalesce((SELECT g.allocated_amount*r.amount/nullif(original.amount,0) FROM record_goals g JOIN records original ON original.id=g.record_id WHERE g.record_id=r.id AND goal_id=b.goal_id),r.amount) ELSE r.amount END AS amount,
      r.currency AS record_currency,r.exchange_rate_to_primary,r.account_amount,r.amount AS full_amount,a.currency AS account_currency,r.occurred_at
    FROM active_budgets b LEFT JOIN filtered r ON r.type='expense'
      AND (b.category_id IS NULL OR EXISTS(SELECT 1 FROM category_tree t WHERE t.root_id=b.category_id AND t.category_id=r.category_id))
@@ -77,6 +77,11 @@ export async function getAnalyticsSummary(db: Db, input: AnalyticsQuery): Promis
      t.unresolved FROM active_budgets b JOIN budget_totals t ON t.id=b.id
  ) SELECT jsonb_build_object(
    'from',${input.from}::text,'to',${input.to}::text,'timeZone',${input.timeZone}::text,'primaryCurrency',prefs.currency,
+   'nextInstallments',(SELECT coalesce(jsonb_agg(jsonb_build_object('currency',currency,'amount',amount) ORDER BY currency),'[]'::jsonb)
+ FROM (SELECT currency,sum(amount) AS amount FROM credit_card_records
+ WHERE deleted_at IS NULL AND installment IS NOT NULL AND left(installment->>'due',7)=to_char(date_trunc('month',now() AT TIME ZONE ${input.timeZone})+interval '1 month','YYYY-MM')
+ AND (${input.accountId ?? null}::uuid IS NULL OR account_id=${input.accountId ?? null}::uuid)
+ GROUP BY currency) scheduled),
    'income',totals.income,'expenses',totals.expenses,'cashFlow',totals.income-totals.expenses,
    'unresolvedRecords',(SELECT count(*) FROM filtered WHERE type IN('income','expense') AND (exchange_rate_to_primary<=0 OR exchange_rate_to_primary='NaN'::numeric)),
    'monthlySeries',coalesce((SELECT jsonb_agg(jsonb_build_object('month',month,'income',income,'expenses',expenses,'cashFlow',income-expenses) ORDER BY month) FROM monthly),'[]'::jsonb),

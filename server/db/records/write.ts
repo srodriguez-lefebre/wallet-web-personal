@@ -310,7 +310,20 @@ export async function updateRecord(db: Db, id: string, input: RecordPatch) {
   if (hasOwn(input, "isFixed")) recordValues.isFixed = merged.isFixed ?? false;
   if (hasOwn(input, "debtId")) recordValues.debtId = merged.debtId ?? null;
   const sideQueries = [];
-  if (linked?.kind === "refund") {
+  if (linked?.installment) {
+    assertLinkedRefundMetadata(current, merged);
+    sideQueries.push(
+      db
+        .update(creditCardRecords)
+        .set({
+          categoryId: merged.categoryId ?? linked.categoryId,
+          counterpartyName: merged.counterpartyName ?? null,
+          note: merged.note ?? null,
+          updatedAt: new Date(),
+        })
+        .where(sql`installment->>'root'=${linked.id}::text AND deleted_at IS NULL`),
+    );
+  } else if (linked?.kind === "refund") {
     // Wallet refund currency/amount describe the bank credit. The card movement
     // retains the original purchase currency, amount, bank destination and link.
     sideQueries.push(
@@ -486,7 +499,7 @@ export async function updateRecord(db: Db, id: string, input: RecordPatch) {
     ...(linked?.kind === "refund" && linked.originalRecordId
       ? [creditCardRecordGuard(db, linked.creditCardId, mapCreditCardRecord(linked), linked.id)]
       : []),
-    ...(keepsPurchase
+    ...(keepsPurchase && !linked?.installment
       ? [
           creditCardRecordGuard(
             db,

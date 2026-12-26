@@ -25,6 +25,7 @@ import {
 import { Progress } from "@/components/ui/progress";
 import { CategoryField } from "@/components/ui/form/wallet-fields";
 import { LimitUsageAlert } from "@/components/wallet/limit-usage-alert";
+import { Forecast, InstallmentButton } from "@/features/cards/Installments";
 import { useCard } from "@/hooks/wallet-entities";
 import { finishAction } from "@/lib/async-event";
 import { cardStatementBalanceAsOf, selectCardStatement } from "@/lib/cards-presentation";
@@ -530,6 +531,18 @@ function CardDetail({ cardId }: { cardId: string }) {
             )}
           </CardHeader>
           <CardContent className="space-y-2">
+            {payableStatement &&
+              movements
+                .filter((m) => m.installment && m.statementId === payableStatement.id)
+                .map((m) => (
+                  <div className="flex justify-between gap-2 text-xs" key={m.id}>
+                    <span>
+                      {m.counterpartyName ?? "Installment"} &middot; {m.installment?.number}/
+                      {m.installment?.count}
+                    </span>
+                    <strong>{formatMoney(m.amount, m.currency)}</strong>
+                  </div>
+                ))}
             <Badge
               variant={
                 !payableStatementBalance || payableStatementBalance.dueAmountInLimitCurrency <= 0
@@ -676,74 +689,91 @@ function CardDetail({ cardId }: { cardId: string }) {
       ) : null}
 
       <div className="grid gap-4 lg:grid-cols-2">
+        <Forecast data={dataset} />
         <Card>
           <CardHeader>
             <CardTitle>Movements</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
-            {movements.map((movement) => (
-              <div key={movement.id} className="flex items-center justify-between border-b pb-3">
-                <div className="flex gap-2">
-                  <ReceiptText className="mt-1 h-4 w-4" />
-                  <div>
-                    <p className="text-sm font-medium">
-                      {movement.counterpartyName ?? movement.note ?? "Card movement"}
+            {movements
+              .filter((m) => !m.installment || m.installment.number === 1)
+              .map((movement) => (
+                <div
+                  key={movement.id}
+                  className="flex flex-wrap items-center justify-between gap-2 border-b pb-3 [overflow-wrap:anywhere]"
+                >
+                  <div className="flex gap-2">
+                    <ReceiptText className="mt-1 h-4 w-4" />
+                    <div>
+                      <p className="text-sm font-medium">
+                        {movement.counterpartyName ?? movement.note ?? "Card movement"}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {format(parseISO(movement.occurredAt), "dd/MM/yyyy")} ·{" "}
+                        {movement.walletRecordId ? "Linked to Records" : "Card only"}
+                      </p>
+                      {movement.kind === "purchase" && card.isActive && (
+                        <InstallmentButton
+                          card={card}
+                          movementId={movement.id}
+                          count={movement.installment?.count}
+                          runAction={runAction}
+                        />
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <p
+                      className={
+                        movement.kind === "refund" ? "font-medium text-emerald-600" : "font-medium"
+                      }
+                    >
+                      {movement.kind === "refund" ? "+" : "-"}
+                      {formatMoney(
+                        movement.installment?.total ?? movement.amount,
+                        movement.currency,
+                      )}
                     </p>
-                    <p className="text-xs text-muted-foreground">
-                      {format(parseISO(movement.occurredAt), "dd/MM/yyyy")} ·{" "}
-                      {movement.walletRecordId ? "Linked to Records" : "Card only"}
-                    </p>
+                    {movement.kind === "purchase" && !movement.installment ? (
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        title="Refund"
+                        onClick={() => void refund(movement.id)}
+                      >
+                        <RotateCcw className="h-4 w-4" />
+                      </Button>
+                    ) : null}
+                    {!movement.walletRecordId && !movement.installment ? (
+                      <>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          title="Edit"
+                          onClick={() => openEditMovement(movement)}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          title="Delete"
+                          onClick={() =>
+                            void runAction(() => deleteCreditCardRecord(cardId, movement.id), {
+                              singleFlight: `delete-movement:${movement.id}`,
+                              processing: "Deleting movement...",
+                              success: "Movement deleted",
+                              error: "Could not delete movement",
+                            })
+                          }
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </>
+                    ) : null}
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <p
-                    className={
-                      movement.kind === "refund" ? "font-medium text-emerald-600" : "font-medium"
-                    }
-                  >
-                    {movement.kind === "refund" ? "+" : "-"}
-                    {formatMoney(movement.amount, movement.currency)}
-                  </p>
-                  {movement.kind === "purchase" ? (
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      title="Refund"
-                      onClick={() => void refund(movement.id)}
-                    >
-                      <RotateCcw className="h-4 w-4" />
-                    </Button>
-                  ) : null}
-                  {!movement.walletRecordId ? (
-                    <>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        title="Edit"
-                        onClick={() => openEditMovement(movement)}
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        title="Delete"
-                        onClick={() =>
-                          void runAction(() => deleteCreditCardRecord(cardId, movement.id), {
-                            singleFlight: `delete-movement:${movement.id}`,
-                            processing: "Deleting movement...",
-                            success: "Movement deleted",
-                            error: "Could not delete movement",
-                          })
-                        }
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </>
-                  ) : null}
-                </div>
-              </div>
-            ))}
+              ))}
             {movements.length === 0 ? (
               <p className="text-sm text-muted-foreground">No movements yet.</p>
             ) : null}

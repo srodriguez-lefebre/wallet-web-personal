@@ -39,7 +39,7 @@ export async function getCardStatementAgenda(db: Db, query: CardAgendaQuery, now
   ), ordered AS (
     SELECT *,coalesce(sum(net) OVER(PARTITION BY credit_card_id,statement_id ORDER BY occurred_at,id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING),0) AS prior FROM net
   ), remaining AS (
-    SELECT p.credit_card_id,p.statement_id,p.currency,greatest(0,p.net-least(p.net,greatest(0,coalesce(pool.amount,0)-p.prior)))/nullif(p.exchange_rate_to_limit_currency,0) AS amount
+    SELECT p.credit_card_id,p.statement_id,p.currency,greatest(0,p.net-least(p.net,greatest(0,coalesce(pool.amount,0)-p.prior)))/nullif(CASE WHEN p.installment IS NOT NULL THEN p.amount_in_limit_currency/nullif(p.amount,0) ELSE p.exchange_rate_to_limit_currency END,0) AS amount
     FROM ordered p LEFT JOIN pools pool ON pool.credit_card_id=p.credit_card_id AND pool.statement_id IS NOT DISTINCT FROM p.statement_id
   ), breakdown AS (
     SELECT credit_card_id,statement_id,currency,sum(amount) AS amount FROM remaining GROUP BY credit_card_id,statement_id,currency HAVING sum(amount)>0.000001

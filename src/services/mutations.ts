@@ -66,6 +66,7 @@ export const mutationDefinitions = {
   "cards.replaceMailSettings": ["card-mail-settings"],
   "cards.delete": financial,
   "cards.refreshStatements": card,
+  "cardRecords.installments": financial,
   "cardRecords.create": financial,
   "cardRecords.patch": financial,
   "cardRecords.delete": financial,

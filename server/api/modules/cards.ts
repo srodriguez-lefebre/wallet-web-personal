@@ -1,3 +1,4 @@
+import { schedulePurchase } from "../../db/cards/installments.js";
 import { getCreditCardSummary } from "../../db/cards/summary.js";
 import { getCardMailSettings, replaceCardMailSettings } from "../../db/cards/mail-settings.js";
 import {
@@ -26,6 +27,8 @@ import type { HandlerMap } from "../handler-types.js";
 export const cardsHandlers = {
   "cards.agenda": (ctx, { query }) => getCardStatementAgenda(ctx.db, query, ctx.now),
   "cards.categoryUsage": (ctx, { params }) => getCardCategoryUsage(ctx.db, params.id, ctx.now),
+  "cardRecords.installments": (ctx, { params, body }) =>
+    schedulePurchase(ctx.db, params.id, params.recordId, body),
   "cards.ledger": (ctx, { params }) => getCardLedger(ctx.db, params.id),
   "cards.refreshStatements": async (ctx) => {
     await ensureCreditCardStatements(ctx.db);
@@ -64,6 +67,7 @@ export const cardsHandlers = {
   | "cards.refreshStatements"
   | "cards.agenda"
   | "cards.categoryUsage"
+  | "cardRecords.installments"
   | "cards.ledger"
   | "cards.list"
   | "cards.mailSettings"

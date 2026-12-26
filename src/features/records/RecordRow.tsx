@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { CategoryIcon } from "@/components/wallet/category-icon";
 import { ImportHistory } from "@/components/wallet/record-import-history";
 import { ReviewRecordActions } from "@/components/wallet/review-record-actions";
+import { InstallmentButton } from "@/features/cards/Installments";
 import { cn } from "@/lib/utils";
 import { readableForeground } from "@/lib/palette";
 
@@ -183,6 +184,17 @@ export function RecordRow({
             </p>
           </div>
         </button>
+        {creditCard &&
+          record.installmentCount !== undefined &&
+          record.installmentsPaid !== undefined && (
+            <InstallmentButton
+              card={creditCard}
+              walletId={record.id}
+              count={record.installmentCount}
+              paid={record.installmentsPaid}
+              runAction={runAction}
+            />
+          )}
         <Button
           variant="ghost"
           size="icon"

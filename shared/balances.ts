@@ -49,6 +49,7 @@ export function calculateAccountBalances(
       if (
         (cutoff && isAfter(parseISO(movement.occurredAt), cutoff)) ||
         movement.walletRecordId ||
+        movement.installment?.linked ||
         !movement.accountImpactAtCreation ||
         movement.accountId !== account.id ||
         movement.accountAmount === undefined

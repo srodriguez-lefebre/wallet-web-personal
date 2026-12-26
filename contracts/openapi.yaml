@@ -625,6 +625,14 @@ paths:
             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
             type: string
         - in: query
+          name: spendingBasis
+          required: false
+          schema:
+            enum:
+              - purchase
+              - statement
+            type: string
+        - in: query
           name: accountId
           required: true
           schema:
@@ -733,6 +741,14 @@ paths:
           schema:
             format: date
             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+            type: string
+        - in: query
+          name: spendingBasis
+          required: false
+          schema:
+            enum:
+              - purchase
+              - statement
             type: string
         - in: query
           name: accountId
@@ -1047,6 +1063,14 @@ paths:
             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
             type: string
         - in: query
+          name: spendingBasis
+          required: false
+          schema:
+            enum:
+              - purchase
+              - statement
+            type: string
+        - in: query
           name: accountId
           required: false
           schema:
@@ -1221,6 +1245,25 @@ paths:
                             - income
                             - expenses
                             - cashFlow
+                          type: object
+                        type: array
+                      nextInstallments:
+                        items:
+                          additionalProperties: false
+                          properties:
+                            amount:
+                              type: number
+                            currency:
+                              enum:
+                                - UYU
+                                - USD
+                                - EUR
+                                - BRL
+                                - ARS
+                              type: string
+                          required:
+                            - currency
+                            - amount
                           type: object
                         type: array
                       primaryCurrency:
@@ -2910,6 +2953,53 @@ paths:
                               format: uuid
                               pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                               type: string
+                            installment:
+                              additionalProperties: false
+                              properties:
+                                accountTotal:
+                                  exclusiveMinimum: 0
+                                  type: number
+                                close:
+                                  format: date-time
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
+                                  type: string
+                                count:
+                                  maximum: 60
+                                  minimum: 2
+                                  type: integer
+                                deferred:
+                                  type: boolean
+                                due:
+                                  format: date-time
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
+                                  type: string
+                                limitTotal:
+                                  exclusiveMinimum: 0
+                                  type: number
+                                linked:
+                                  type: boolean
+                                number:
+                                  exclusiveMinimum: 0
+                                  maximum: 9007199254740991
+                                  type: integer
+                                root:
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                  type: string
+                                total:
+                                  exclusiveMinimum: 0
+                                  type: number
+                              required:
+                                - root
+                                - number
+                                - count
+                                - total
+                                - limitTotal
+                                - linked
+                                - close
+                                - due
+                                - deferred
+                              type: object
                             kind:
                               default: purchase
                               enum:
@@ -3586,6 +3676,53 @@ paths:
                           format: uuid
                           pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                           type: string
+                        installment:
+                          additionalProperties: false
+                          properties:
+                            accountTotal:
+                              exclusiveMinimum: 0
+                              type: number
+                            close:
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
+                              type: string
+                            count:
+                              maximum: 60
+                              minimum: 2
+                              type: integer
+                            deferred:
+                              type: boolean
+                            due:
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
+                              type: string
+                            limitTotal:
+                              exclusiveMinimum: 0
+                              type: number
+                            linked:
+                              type: boolean
+                            number:
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                              type: integer
+                            root:
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                              type: string
+                            total:
+                              exclusiveMinimum: 0
+                              type: number
+                          required:
+                            - root
+                            - number
+                            - count
+                            - total
+                            - limitTotal
+                            - linked
+                            - close
+                            - due
+                            - deferred
+                          type: object
                         kind:
                           default: purchase
                           enum:
@@ -3782,6 +3919,53 @@ paths:
                         format: uuid
                         pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                         type: string
+                      installment:
+                        additionalProperties: false
+                        properties:
+                          accountTotal:
+                            exclusiveMinimum: 0
+                            type: number
+                          close:
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
+                            type: string
+                          count:
+                            maximum: 60
+                            minimum: 2
+                            type: integer
+                          deferred:
+                            type: boolean
+                          due:
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
+                            type: string
+                          limitTotal:
+                            exclusiveMinimum: 0
+                            type: number
+                          linked:
+                            type: boolean
+                          number:
+                            exclusiveMinimum: 0
+                            maximum: 9007199254740991
+                            type: integer
+                          root:
+                            format: uuid
+                            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            type: string
+                          total:
+                            exclusiveMinimum: 0
+                            type: number
+                        required:
+                          - root
+                          - number
+                          - count
+                          - total
+                          - limitTotal
+                          - linked
+                          - close
+                          - due
+                          - deferred
+                        type: object
                       kind:
                         default: purchase
                         enum:
@@ -4066,6 +4250,53 @@ paths:
                         format: uuid
                         pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                         type: string
+                      installment:
+                        additionalProperties: false
+                        properties:
+                          accountTotal:
+                            exclusiveMinimum: 0
+                            type: number
+                          close:
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
+                            type: string
+                          count:
+                            maximum: 60
+                            minimum: 2
+                            type: integer
+                          deferred:
+                            type: boolean
+                          due:
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
+                            type: string
+                          limitTotal:
+                            exclusiveMinimum: 0
+                            type: number
+                          linked:
+                            type: boolean
+                          number:
+                            exclusiveMinimum: 0
+                            maximum: 9007199254740991
+                            type: integer
+                          root:
+                            format: uuid
+                            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            type: string
+                          total:
+                            exclusiveMinimum: 0
+                            type: number
+                        required:
+                          - root
+                          - number
+                          - count
+                          - total
+                          - limitTotal
+                          - linked
+                          - close
+                          - due
+                          - deferred
+                        type: object
                       kind:
                         default: purchase
                         enum:
@@ -4148,6 +4379,105 @@ paths:
       security:
         - sessionBearer: []
       summary: Update a card-local movement
+      tags:
+        - cardRecords
+      x-stability: stable
+  /api/cards/{id}/records/{recordId}/installments:
+    put:
+      operationId: cardRecords.installments
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+            type: string
+        - in: path
+          name: recordId
+          required: true
+          schema:
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $schema: https://json-schema.org/draft/2020-12/schema
+              additionalProperties: false
+              properties:
+                count:
+                  maximum: 60
+                  minimum: 1
+                  type: integer
+                deferred:
+                  type: boolean
+                total:
+                  exclusiveMinimum: 0
+                  type: number
+              required:
+                - count
+                - deferred
+                - total
+              type: object
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                properties:
+                  data:
+                    $schema: https://json-schema.org/draft/2020-12/schema
+                    additionalProperties: false
+                    properties:
+                      saved:
+                        const: true
+                        type: boolean
+                    required:
+                      - saved
+                    type: object
+                  error:
+                    type: "null"
+                required:
+                  - data
+                  - error
+                type: object
+          description: Success
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Error 400
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Error 401
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Error 404
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Error 409
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+          description: Error 500
+      security:
+        - sessionBearer: []
+      summary: Schedule a card purchase or restore a single charge
       tags:
         - cardRecords
       x-stability: stable
@@ -4280,6 +4610,53 @@ paths:
                         format: uuid
                         pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                         type: string
+                      installment:
+                        additionalProperties: false
+                        properties:
+                          accountTotal:
+                            exclusiveMinimum: 0
+                            type: number
+                          close:
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
+                            type: string
+                          count:
+                            maximum: 60
+                            minimum: 2
+                            type: integer
+                          deferred:
+                            type: boolean
+                          due:
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
+                            type: string
+                          limitTotal:
+                            exclusiveMinimum: 0
+                            type: number
+                          linked:
+                            type: boolean
+                          number:
+                            exclusiveMinimum: 0
+                            maximum: 9007199254740991
+                            type: integer
+                          root:
+                            format: uuid
+                            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            type: string
+                          total:
+                            exclusiveMinimum: 0
+                            type: number
+                        required:
+                          - root
+                          - number
+                          - count
+                          - total
+                          - limitTotal
+                          - linked
+                          - close
+                          - due
+                          - deferred
+                        type: object
                       kind:
                         default: purchase
                         enum:
@@ -6575,6 +6952,14 @@ paths:
                             type: array
                           importMerchant:
                             type: string
+                          installmentCount:
+                            maximum: 9007199254740991
+                            minimum: -9007199254740991
+                            type: integer
+                          installmentsPaid:
+                            maximum: 9007199254740991
+                            minimum: 0
+                            type: integer
                           isFixed:
                             type: boolean
                           linkedCardRecordKind:
@@ -9763,6 +10148,14 @@ paths:
                               type: array
                             importMerchant:
                               type: string
+                            installmentCount:
+                              maximum: 9007199254740991
+                              minimum: -9007199254740991
+                              type: integer
+                            installmentsPaid:
+                              maximum: 9007199254740991
+                              minimum: 0
+                              type: integer
                             isFixed:
                               type: boolean
                             linkedCardRecordKind:
@@ -10137,6 +10530,14 @@ paths:
                         type: array
                       importMerchant:
                         type: string
+                      installmentCount:
+                        maximum: 9007199254740991
+                        minimum: -9007199254740991
+                        type: integer
+                      installmentsPaid:
+                        maximum: 9007199254740991
+                        minimum: 0
+                        type: integer
                       isFixed:
                         type: boolean
                       linkedCardRecordKind:
@@ -10525,6 +10926,14 @@ paths:
                           type: array
                         importMerchant:
                           type: string
+                        installmentCount:
+                          maximum: 9007199254740991
+                          minimum: -9007199254740991
+                          type: integer
+                        installmentsPaid:
+                          maximum: 9007199254740991
+                          minimum: 0
+                          type: integer
                         isFixed:
                           type: boolean
                         linkedCardRecordKind:
@@ -10992,6 +11401,14 @@ paths:
                         type: array
                       importMerchant:
                         type: string
+                      installmentCount:
+                        maximum: 9007199254740991
+                        minimum: -9007199254740991
+                        type: integer
+                      installmentsPaid:
+                        maximum: 9007199254740991
+                        minimum: 0
+                        type: integer
                       isFixed:
                         type: boolean
                       linkedCardRecordKind:
@@ -12755,6 +13172,53 @@ paths:
                               format: uuid
                               pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                               type: string
+                            installment:
+                              additionalProperties: false
+                              properties:
+                                accountTotal:
+                                  exclusiveMinimum: 0
+                                  type: number
+                                close:
+                                  format: date-time
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
+                                  type: string
+                                count:
+                                  maximum: 60
+                                  minimum: 2
+                                  type: integer
+                                deferred:
+                                  type: boolean
+                                due:
+                                  format: date-time
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
+                                  type: string
+                                limitTotal:
+                                  exclusiveMinimum: 0
+                                  type: number
+                                linked:
+                                  type: boolean
+                                number:
+                                  exclusiveMinimum: 0
+                                  maximum: 9007199254740991
+                                  type: integer
+                                root:
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                  type: string
+                                total:
+                                  exclusiveMinimum: 0
+                                  type: number
+                              required:
+                                - root
+                                - number
+                                - count
+                                - total
+                                - limitTotal
+                                - linked
+                                - close
+                                - due
+                                - deferred
+                              type: object
                             kind:
                               default: purchase
                               enum:
@@ -13500,6 +13964,14 @@ paths:
                               type: array
                             importMerchant:
                               type: string
+                            installmentCount:
+                              maximum: 9007199254740991
+                              minimum: -9007199254740991
+                              type: integer
+                            installmentsPaid:
+                              maximum: 9007199254740991
+                              minimum: 0
+                              type: integer
                             isFixed:
                               type: boolean
                             linkedCardRecordKind:
@@ -14201,6 +14673,53 @@ paths:
                               format: uuid
                               pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                               type: string
+                            installment:
+                              additionalProperties: false
+                              properties:
+                                accountTotal:
+                                  exclusiveMinimum: 0
+                                  type: number
+                                close:
+                                  format: date-time
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
+                                  type: string
+                                count:
+                                  maximum: 60
+                                  minimum: 2
+                                  type: integer
+                                deferred:
+                                  type: boolean
+                                due:
+                                  format: date-time
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
+                                  type: string
+                                limitTotal:
+                                  exclusiveMinimum: 0
+                                  type: number
+                                linked:
+                                  type: boolean
+                                number:
+                                  exclusiveMinimum: 0
+                                  maximum: 9007199254740991
+                                  type: integer
+                                root:
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                  type: string
+                                total:
+                                  exclusiveMinimum: 0
+                                  type: number
+                              required:
+                                - root
+                                - number
+                                - count
+                                - total
+                                - limitTotal
+                                - linked
+                                - close
+                                - due
+                                - deferred
+                              type: object
                             kind:
                               default: purchase
                               enum:
@@ -15284,6 +15803,14 @@ paths:
                               type: array
                             importMerchant:
                               type: string
+                            installmentCount:
+                              maximum: 9007199254740991
+                              minimum: -9007199254740991
+                              type: integer
+                            installmentsPaid:
+                              maximum: 9007199254740991
+                              minimum: 0
+                              type: integer
                             isFixed:
                               type: boolean
                             linkedCardRecordKind:
@@ -15942,6 +16469,53 @@ paths:
                                   format: uuid
                                   pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                                   type: string
+                                installment:
+                                  additionalProperties: false
+                                  properties:
+                                    accountTotal:
+                                      exclusiveMinimum: 0
+                                      type: number
+                                    close:
+                                      format: date-time
+                                      pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
+                                      type: string
+                                    count:
+                                      maximum: 60
+                                      minimum: 2
+                                      type: integer
+                                    deferred:
+                                      type: boolean
+                                    due:
+                                      format: date-time
+                                      pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
+                                      type: string
+                                    limitTotal:
+                                      exclusiveMinimum: 0
+                                      type: number
+                                    linked:
+                                      type: boolean
+                                    number:
+                                      exclusiveMinimum: 0
+                                      maximum: 9007199254740991
+                                      type: integer
+                                    root:
+                                      format: uuid
+                                      pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                      type: string
+                                    total:
+                                      exclusiveMinimum: 0
+                                      type: number
+                                  required:
+                                    - root
+                                    - number
+                                    - count
+                                    - total
+                                    - limitTotal
+                                    - linked
+                                    - close
+                                    - due
+                                    - deferred
+                                  type: object
                                 kind:
                                   default: purchase
                                   enum:
@@ -16687,6 +17261,14 @@ paths:
                                   type: array
                                 importMerchant:
                                   type: string
+                                installmentCount:
+                                  maximum: 9007199254740991
+                                  minimum: -9007199254740991
+                                  type: integer
+                                installmentsPaid:
+                                  maximum: 9007199254740991
+                                  minimum: 0
+                                  type: integer
                                 isFixed:
                                   type: boolean
                                 linkedCardRecordKind:
@@ -17323,6 +17905,14 @@ paths:
                                   type: array
                                 importMerchant:
                                   type: string
+                                installmentCount:
+                                  maximum: 9007199254740991
+                                  minimum: -9007199254740991
+                                  type: integer
+                                installmentsPaid:
+                                  maximum: 9007199254740991
+                                  minimum: 0
+                                  type: integer
                                 isFixed:
                                   type: boolean
                                 linkedCardRecordKind:
@@ -19816,6 +20406,53 @@ paths:
                         format: uuid
                         pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                         type: string
+                      installment:
+                        additionalProperties: false
+                        properties:
+                          accountTotal:
+                            exclusiveMinimum: 0
+                            type: number
+                          close:
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
+                            type: string
+                          count:
+                            maximum: 60
+                            minimum: 2
+                            type: integer
+                          deferred:
+                            type: boolean
+                          due:
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
+                            type: string
+                          limitTotal:
+                            exclusiveMinimum: 0
+                            type: number
+                          linked:
+                            type: boolean
+                          number:
+                            exclusiveMinimum: 0
+                            maximum: 9007199254740991
+                            type: integer
+                          root:
+                            format: uuid
+                            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            type: string
+                          total:
+                            exclusiveMinimum: 0
+                            type: number
+                        required:
+                          - root
+                          - number
+                          - count
+                          - total
+                          - limitTotal
+                          - linked
+                          - close
+                          - due
+                          - deferred
+                        type: object
                       kind:
                         default: purchase
                         enum:
@@ -20899,6 +21536,14 @@ paths:
                         type: array
                       importMerchant:
                         type: string
+                      installmentCount:
+                        maximum: 9007199254740991
+                        minimum: -9007199254740991
+                        type: integer
+                      installmentsPaid:
+                        maximum: 9007199254740991
+                        minimum: 0
+                        type: integer
                       isFixed:
                         type: boolean
                       linkedCardRecordKind:
@@ -21503,6 +22148,53 @@ paths:
                               format: uuid
                               pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                               type: string
+                            installment:
+                              additionalProperties: false
+                              properties:
+                                accountTotal:
+                                  exclusiveMinimum: 0
+                                  type: number
+                                close:
+                                  format: date-time
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
+                                  type: string
+                                count:
+                                  maximum: 60
+                                  minimum: 2
+                                  type: integer
+                                deferred:
+                                  type: boolean
+                                due:
+                                  format: date-time
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
+                                  type: string
+                                limitTotal:
+                                  exclusiveMinimum: 0
+                                  type: number
+                                linked:
+                                  type: boolean
+                                number:
+                                  exclusiveMinimum: 0
+                                  maximum: 9007199254740991
+                                  type: integer
+                                root:
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                  type: string
+                                total:
+                                  exclusiveMinimum: 0
+                                  type: number
+                              required:
+                                - root
+                                - number
+                                - count
+                                - total
+                                - limitTotal
+                                - linked
+                                - close
+                                - due
+                                - deferred
+                              type: object
                             kind:
                               default: purchase
                               enum:
@@ -22248,6 +22940,14 @@ paths:
                               type: array
                             importMerchant:
                               type: string
+                            installmentCount:
+                              maximum: 9007199254740991
+                              minimum: -9007199254740991
+                              type: integer
+                            installmentsPaid:
+                              maximum: 9007199254740991
+                              minimum: 0
+                              type: integer
                             isFixed:
                               type: boolean
                             linkedCardRecordKind:

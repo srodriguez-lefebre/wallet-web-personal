@@ -6,8 +6,15 @@ import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { createPostgresTestDatabase } from "../../../scripts/sandbox/postgres-test.js";
 import { calculateCreditCardCategoryUsage } from "../../../shared/cards.js";
 import { selectPendingCardStatements } from "../../../src/lib/cards-presentation.js";
+import { getAnalyticsSummary } from "../analytics.js";
 import { createDb } from "../client.js";
-import { getWalletDataset } from "../dataset.js";
+import { getWalletBackup, getWalletDataset } from "../dataset.js";
+import { listRecords } from "../records/list.js";
+import { restoreWalletBackup } from "../wallet-restore.js";
+import { payCreditCardStatement } from "./payments.js";
+import { ensureCreditCardStatements } from "./cycles.js";
+import { schedulePurchase } from "./installments.js";
+import { getCreditCardSummary } from "./summary.js";
 import { getCardCategoryUsage, getCardLedger, getCardStatementAgenda } from "./read-models.js";
 
 let fixture: Awaited<ReturnType<typeof createPostgresTestDatabase>>;
@@ -157,5 +164,96 @@ test("one read-only ledger batch only sends this card's active history and alloc
     expect(ledger.creditCardPaymentAllocations[0]?.paymentId).toBe(payment);
   } finally {
     neonConfig.fetchFunction = previous;
+  }
+});
+
+test("split once, reserve the full limit, project each closing and restore the original charge", async () => {
+  const id = randomUUID(),
+    wallet = randomUUID(),
+    db = createDb();
+  await fixture.pool.query(
+    "INSERT INTO records(id,type,amount,currency,credit_card_id,category_id,payment_type,payment_status,exchange_rate_to_primary,occurred_at) VALUES($1,'expense',100,'USD',$2,$3,'credit','cleared',40,'2026-11-05')",
+    [wallet, card, child],
+  );
+  await fixture.pool.query(
+    "INSERT INTO credit_card_records(id,credit_card_id,wallet_record_id,kind,amount,currency,amount_in_limit_currency,exchange_rate_to_limit_currency,category_id,occurred_at) VALUES($1,$2,$3,'purchase',100,'USD',100,1,$4,'2026-11-05')",
+    [id, card, wallet, child],
+  );
+  const before = await getCreditCardSummary(db, card, now);
+  await schedulePurchase(db, card, id, { total: 100, count: 3, deferred: false });
+  const period = { from: "2026-11-01", to: "2026-11-30", timeZone: "America/Montevideo" };
+  expect((await getAnalyticsSummary(db, period)).expenses).toBeCloseTo(33.33 * 40);
+  expect((await getAnalyticsSummary(db, { ...period, spendingBasis: "purchase" })).expenses).toBe(
+    4000,
+  );
+  const after = await getCreditCardSummary(db, card, now);
+  expect(after?.usedLimit).toBe(before?.usedLimit);
+  expect(
+    (
+      await fixture.pool.query(
+        "SELECT amount::text FROM spending_records WHERE id=$1 ORDER BY occurred_at",
+        [wallet],
+      )
+    ).rows,
+  ).toEqual([{ amount: "33.33" }, { amount: "33.33" }, { amount: "33.34" }]);
+  const ledger = await getCardLedger(db, card);
+  expect(ledger.creditCardRecords.filter((m) => m.installment?.root === id)).toHaveLength(3);
+  await schedulePurchase(db, card, id, { total: 100, count: 2, deferred: true });
+  expect(
+    (
+      await fixture.pool.query(
+        "SELECT min(occurred_at) AS first FROM spending_records WHERE id=$1",
+        [wallet],
+      )
+    ).rows[0].first,
+  ).toEqual(new Date("2026-12-31T23:59:59.999Z"));
+  await schedulePurchase(db, card, id, { total: 100, count: 1, deferred: false });
+  expect(await getCreditCardSummary(db, card, now)).toEqual(before);
+  await expect(
+    schedulePurchase(db, card, purchase, { total: 100, count: 3, deferred: false }),
+  ).rejects.toThrow();
+  await schedulePurchase(db, card, id, { total: 100, count: 3, deferred: true });
+  try {
+    vi.setSystemTime(new Date("2027-01-02T12:00:00Z"));
+    await ensureCreditCardStatements(db);
+    const closed = (await getCardLedger(db, card)).creditCardRecords.filter(
+      (m) => m.installment?.root === id && m.statementId,
+    );
+    expect(closed).toHaveLength(1);
+    const statementId = closed[0]!.statementId!;
+    await payCreditCardStatement(db, card, statementId, {
+      amount: 10,
+      amountInLimitCurrency: 10,
+      currency: "USD",
+      occurredAt: new Date().toISOString(),
+    });
+    expect(
+      (await getCardLedger(db, card)).creditCardPaymentAllocations.find(
+        (a) => a.creditCardRecordId === id,
+      )?.amountInLimitCurrency,
+    ).toBe(10);
+    await expect(
+      schedulePurchase(db, card, id, { total: 100, count: 1, deferred: false }),
+    ).rejects.toThrow();
+    const backup = await getWalletBackup(db);
+    const restored = await restoreWalletBackup(db, backup);
+    expect(restored.creditCardRecords.filter((m) => m.installment?.root === id)).toHaveLength(3);
+    await expect(
+      restoreWalletBackup(db, {
+        ...backup,
+        creditCardRecords: backup.creditCardRecords.filter((m) => m.id !== id),
+      }),
+    ).rejects.toThrow(/installment schedule/);
+    const progress = async () => (await listRecords(db)).items.find((item) => item.id === wallet);
+    expect(await progress()).toMatchObject({ installmentCount: 3, installmentsPaid: 0 });
+    await payCreditCardStatement(db, card, statementId, {
+      amount: 23.33,
+      amountInLimitCurrency: 23.33,
+      currency: "USD",
+      occurredAt: new Date().toISOString(),
+    });
+    expect(await progress()).toMatchObject({ installmentCount: 3, installmentsPaid: 1 });
+  } finally {
+    vi.setSystemTime(now);
   }
 });

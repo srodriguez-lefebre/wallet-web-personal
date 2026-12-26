@@ -18,6 +18,7 @@ test.each(["#ffffff", "#000000"])(
       ...syntheticRecord,
       paymentType: "credit",
       creditCardId: syntheticRecord.id,
+      linkedCardRecordKind: "purchase",
     });
     const dataset = walletDatasetSchema.parse({
       ...reference,
@@ -53,7 +54,18 @@ test.each(["#ffffff", "#000000"])(
       reviewWrite: undefined,
       saveReview: vi.fn(),
     };
-    render(<RecordRow record={record} model={model} indexes={buildRecordIndexes(dataset)} />);
+    const { rerender } = render(
+      <RecordRow record={record} model={model} indexes={buildRecordIndexes(dataset)} />,
+    );
+    expect(screen.queryByText("Set installments")).toBeNull();
+    rerender(
+      <RecordRow
+        record={{ ...record, installmentCount: 12, installmentsPaid: 3 }}
+        model={model}
+        indexes={buildRecordIndexes(dataset)}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "3/12 paid" })).toBeTruthy();
     const badge = screen.getByText("Credit", { exact: true });
     expect(badge.style.backgroundColor).toBe(
       color === "#ffffff" ? "rgb(255, 255, 255)" : "rgb(0, 0, 0)",

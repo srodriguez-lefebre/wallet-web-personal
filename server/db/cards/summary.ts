@@ -18,11 +18,11 @@ export async function getCreditCardSummary(
   const card = mapCreditCard(row),
     dates = creditCardCycleDates(card, asOf);
   const result = await db.execute(sql`WITH movements AS (
-   SELECT id,kind,original_record_id,statement_id,amount,currency,amount_in_limit_currency,exchange_rate_to_limit_currency,occurred_at
+   SELECT id,kind,original_record_id,statement_id,amount,currency,amount_in_limit_currency,CASE WHEN installment IS NOT NULL THEN amount_in_limit_currency/nullif(amount,0) ELSE exchange_rate_to_limit_currency END AS exchange_rate_to_limit_currency,occurred_at,coalesce((installment->>'close')::timestamptz,occurred_at) AS billed_at
    FROM credit_card_records WHERE credit_card_id=${id}::uuid AND deleted_at IS NULL AND occurred_at<=${asOf.toISOString()}::timestamptz
    UNION ALL
    SELECT r.id,CASE WHEN r.type='income' THEN 'refund' ELSE 'purchase' END,NULL::uuid,NULL::uuid,r.amount,r.currency,
-     coalesce(r.amount_in_limit_currency,r.amount*coalesce(r.exchange_rate_to_limit_currency,1)),coalesce(r.exchange_rate_to_limit_currency,1),r.occurred_at
+     coalesce(r.amount_in_limit_currency,r.amount*coalesce(r.exchange_rate_to_limit_currency,1)),coalesce(r.exchange_rate_to_limit_currency,1),r.occurred_at,r.occurred_at
    FROM records r WHERE r.credit_card_id=${id}::uuid AND r.deleted_at IS NULL AND r.payment_status<>'cancelled'
      AND r.occurred_at<=${asOf.toISOString()}::timestamptz
      AND (r.currency=${card.limitCurrency} OR r.amount_in_limit_currency>0 OR r.exchange_rate_to_limit_currency>0)
@@ -45,10 +45,10 @@ export async function getCreditCardSummary(
  ), outstanding AS (SELECT currency,sum(amount) AS amount FROM outstanding_values GROUP BY currency HAVING sum(amount)>0.000001),
  current_cycle AS (
    SELECT currency,sum(CASE WHEN kind='refund' THEN -amount ELSE amount END) AS amount FROM movements
-   WHERE occurred_at>=${dates.currentCycleStart.toISOString()}::timestamptz AND occurred_at<=${dates.currentCycleEnd.toISOString()}::timestamptz
+   WHERE billed_at>=${dates.currentCycleStart.toISOString()}::timestamptz AND billed_at<=${dates.currentCycleEnd.toISOString()}::timestamptz
    GROUP BY currency HAVING sum(CASE WHEN kind='refund' THEN -amount ELSE amount END)>0.000001
  ), statement_due AS (
-   SELECT currency,sum(remaining) AS amount FROM remaining WHERE occurred_at<=${dates.lastClosingDate.toISOString()}::timestamptz
+   SELECT currency,sum(remaining) AS amount FROM remaining WHERE billed_at<=${dates.lastClosingDate.toISOString()}::timestamptz
    GROUP BY currency HAVING sum(remaining)>0.000001
  ) SELECT
    greatest(0,coalesce((SELECT sum(CASE WHEN kind='refund' THEN -amount_in_limit_currency ELSE amount_in_limit_currency END) FROM movements),0)-coalesce((SELECT sum(amount_in_limit_currency) FROM payments),0)) AS used,

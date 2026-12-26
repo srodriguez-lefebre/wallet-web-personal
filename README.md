@@ -144,7 +144,9 @@ meses anteriores y deja editar cada importe antes de guardarlo.
 - **Deudas:** lo que debés y lo que te deben, con pagos parciales que crean movimientos, deudas
   recurrentes mensuales y filtros por vencidas, próximos 7 y 30 días.
 - **Inversiones:** cartera por moneda con costo, valor actual y resultado.
-- **Cuotas:** planes de pago en cuotas con avance y próxima fecha.
+- **Cuotas de tarjeta.** Desde Records o Cards podés distribuir una compra manual o importada
+  entre estados de cuenta, ver los vencimientos y seguir los pagos. Analytics permite comparar
+  el gasto por fecha de compra y por mes de cierre. Los planes manuales siguen en Investments.
 
 <table>
   <tr>
@@ -198,8 +200,8 @@ de débito y transferencias se configuran en Apps Script. [Configuración de cor
 
 - Un token maestro que nunca viaja al navegador: el desbloqueo devuelve una sesión firmada con
   vencimiento.
-- Bloquear la app aborta las solicitudes en curso y borra las cachés; no queda información
-  financiera en `localStorage`.
+- TanStack Query guarda los datos de la billetera en memoria, en una caché por sesión. Bloquear la
+  app aborta las solicitudes en curso y borra esa caché.
 - Límite de intentos de desbloqueo por IP y global, con poda automática.
 - La ingesta de correos usa su propio token y no acepta la sesión del usuario.
 - Los logs del servidor registran operación, estado y duración; nunca cuerpos, parámetros SQL ni

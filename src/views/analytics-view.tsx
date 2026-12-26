@@ -41,6 +41,7 @@ import { categoryBreakdown } from "@/lib/wallet-read-model";
 import { useWallet } from "@/providers/wallet-provider";
 
 export function AnalyticsView() {
+  const [purchaseBasis, setPurchaseBasis] = useState(false);
   const [budgetAssistantOpen, setBudgetAssistantOpen] = useState(false);
   const [budgetAssistantBusy, setBudgetAssistantBusy] = useState(false);
   const [selectedExpenseCategoryId, setSelectedExpenseCategoryId] = useState<string | undefined>();
@@ -61,6 +62,7 @@ export function AnalyticsView() {
   const report = useAnalytics(
     {
       ...selectedDateRange,
+      spendingBasis: purchaseBasis ? "purchase" : "statement",
       selectedMonth,
       periodMode: selectedPeriodMode,
       accountId: selectedAccount?.id,
@@ -173,6 +175,20 @@ export function AnalyticsView() {
           </>
         ) : null}
       </PageHeader>
+      <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-muted-foreground">Count installments by</span>
+        {[false, true].map((byDate) => (
+          <Button
+            key={String(byDate)}
+            size="sm"
+            variant={purchaseBasis === byDate ? "default" : "outline"}
+            aria-pressed={purchaseBasis === byDate}
+            onClick={() => setPurchaseBasis(byDate)}
+          >
+            {byDate ? "Purchase date" : "Statement month"}
+          </Button>
+        ))}
+      </div>
 
       {selectedAccountBalance ? (
         <AccountStateSummary balance={selectedAccountBalance} />
