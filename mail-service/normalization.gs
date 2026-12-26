@@ -142,7 +142,14 @@ var WalletMail = (() => {
     return (address ? address[1].trim() : from).toLowerCase() === "comunicaciones@itau.com.uy";
   }
   function unrecognizedBankNotice(message) {
-    return isBankSender(message) && !["NEWSLETTER", "AVISO DE DEVOLUCION", "PAGO DE TARJETA RECIBIDO"].includes(normalizeCardAlias(message.subject));
+    if (!isBankSender(message)) return false;
+    const subject = normalizeCardAlias(message.subject);
+    if (subject === "BENEFICIOS DEL MES" || subject === "NEWSLETTER") {
+      return /\b(?:IMPORTE|MONTO|COMERCIO)\s*:|\b(?:CONSUMO APROBADO|TRANSFERENCIA REALIZADA|PAGO REALIZADO)\b/i.test(
+        messageBody(message)
+      );
+    }
+    return !["AVISO DE DEVOLUCION", "PAGO DE TARJETA RECIBIDO"].includes(subject);
   }
   function messageMatchesItau(message) {
     if (!isBankSender(message)) return null;

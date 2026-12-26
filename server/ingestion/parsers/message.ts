@@ -17,12 +17,15 @@ function isBankSender(message: MailMessage) {
 // Called only when none of the parsers accepted the notice. Restrict the
 // allowlist to known non-purchase messages, never guess a transaction.
 export function unrecognizedBankNotice(message: MailMessage) {
-  return (
-    isBankSender(message) &&
-    !["NEWSLETTER", "AVISO DE DEVOLUCION", "PAGO DE TARJETA RECIBIDO"].includes(
-      normalizeCardAlias(message.subject),
-    )
-  );
+  if (!isBankSender(message)) return false;
+  const subject = normalizeCardAlias(message.subject);
+  if (subject === "BENEFICIOS DEL MES" || subject === "NEWSLETTER") {
+    // A familiar subject must not suppress a transaction with a changed format.
+    return /\b(?:IMPORTE|MONTO|COMERCIO)\s*:|\b(?:CONSUMO APROBADO|TRANSFERENCIA REALIZADA|PAGO REALIZADO)\b/i.test(
+      messageBody(message),
+    );
+  }
+  return !["AVISO DE DEVOLUCION", "PAGO DE TARJETA RECIBIDO"].includes(subject);
 }
 export function messageMatchesItau(message: MailMessage) {
   if (!isBankSender(message)) return null;

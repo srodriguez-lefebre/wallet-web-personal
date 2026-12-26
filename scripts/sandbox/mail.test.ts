@@ -611,6 +611,20 @@ test("a new bank subject is quarantined, not marked read or delivered", () => {
   expect(runMailAutomation({ ...input, threads: first.threads }, ok).deliveries).toHaveLength(0);
 });
 
+test("a purchase under a marketing subject remains unread for review", () => {
+  const first = runMailAutomation(
+    mail({
+      ...credit,
+      subject: "Beneficios del mes",
+      body: "Comercio: TEST MARKET\nImporte: 100.00 UYU",
+    }),
+    ok,
+  );
+  expect(first.threads[0]?.labels).toEqual(["Wallet/Revisar"]);
+  expect(first.threads[0]?.messages[0]?.isRead).toBe(false);
+  expect(first.deliveries).toHaveLength(0);
+});
+
 test("a mixed thread keeps review separate from technical retries", () => {
   const value = mail({ ...credit, id: "a", subject: "Cargo nuevo" }, credit);
   const result = runMailAutomation(value, () => ({ status: 503, body: "secret failure" }));
