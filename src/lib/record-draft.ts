@@ -1,5 +1,5 @@
 import { categoryMatchesKind, selectableCategory } from "@shared/categories";
-import { findExchangeRate } from "@shared/money";
+import { findExchangeRate, scaleMoney } from "@shared/money";
 import { splitImportNote } from "@shared/record-review";
 
 import { localDateTimeInput, dateTimeInputToIso } from "./date-input";
@@ -281,7 +281,8 @@ export function buildRecordInput(
   const account = dataset.accounts.find((item) => item.id === draft.accountId);
   const card = dataset.creditCards.find((item) => item.id === draft.creditCardId);
   const destination = dataset.accounts.find((item) => item.id === draft.destinationAccountId);
-  const limitRate = Number(draft.exchangeRateToLimitCurrency);
+  const limitRate =
+    card?.limitCurrency === draft.currency ? 1 : Number(draft.exchangeRateToLimitCurrency);
   const date =
     original && localDateTimeInput(original.occurredAt) === draft.occurredAtLocal
       ? original.occurredAt
@@ -289,8 +290,15 @@ export function buildRecordInput(
         ? dateTimeInputToIso(draft.occurredAtLocal)
         : now.toISOString();
   const primaryRate =
-    Number(draft.primaryRate) ||
-    findExchangeRate(dataset.exchangeRates, draft.currency, dataset.settings.primaryCurrency, date);
+    draft.currency === dataset.settings.primaryCurrency
+      ? 1
+      : Number(draft.primaryRate) ||
+        findExchangeRate(
+          dataset.exchangeRates,
+          draft.currency,
+          dataset.settings.primaryCurrency,
+          date,
+        );
   const sourceRate = account
     ? findExchangeRate(dataset.exchangeRates, draft.currency, account.currency, date)
     : 1;
@@ -299,14 +307,24 @@ export function buildRecordInput(
     : 1;
   const unchanged = original?.amount === amount && original.currency === draft.currency;
   const sourceAmount = account
-    ? recordAccountAmount(
-        amount,
-        draft.currency,
-        account.currency,
-        draft.accountAmount,
-        sourceRate,
-        unchanged && original?.accountId === draft.accountId,
+    ? card &&
+      account.currency === card.limitCurrency &&
+      account.currency !== draft.currency &&
+      limitRate > 0 &&
+      !(
+        unchanged &&
+        original?.accountId === draft.accountId &&
+        original.exchangeRateToLimitCurrency === limitRate
       )
+      ? scaleMoney(amount, limitRate)
+      : recordAccountAmount(
+          amount,
+          draft.currency,
+          account.currency,
+          draft.accountAmount,
+          sourceRate,
+          unchanged && original?.accountId === draft.accountId,
+        )
     : undefined;
   const targetAmount =
     draft.type === "transfer" && destination
@@ -380,6 +398,20 @@ export function buildRecordPatch(
     tagIds: draft.tagId ? [draft.tagId] : [],
   };
   if (mode === "review") return { ok: true, mode, patch: metadata };
+  if (original?.installmentCount || original?.cardLock) {
+    if (draft.paymentStatus === "cancelled")
+      return { ok: false, error: "Void the card payment or undo the schedule first." };
+    return {
+      ok: true,
+      mode,
+      patch: {
+        ...metadata,
+        paymentStatus: draft.paymentStatus,
+        goalIds: draft.goalAssociations.map((item) => item.goalId),
+        goalAssociations: draft.goalAssociations,
+      },
+    };
+  }
   if (mode === "refund")
     return {
       ok: true,

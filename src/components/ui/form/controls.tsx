@@ -48,6 +48,10 @@ export function Field({
 export function Input({ className, ...props }: ComponentProps<"input">) {
   return <input className={cn(controlClassName, className)} {...props} />;
 }
+/** Native picker for dense forms and long option lists. Keeps the OS picker on mobile. */
+export function NativeSelect({ className, ...props }: ComponentProps<"select">) {
+  return <select className={cn(controlClassName, "min-w-0 text-ellipsis", className)} {...props} />;
+}
 export function Textarea({ className, ...props }: ComponentProps<"textarea">) {
   return <textarea className={cn(textareaClassName, className)} {...props} />;
 }

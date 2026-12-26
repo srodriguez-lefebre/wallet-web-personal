@@ -72,7 +72,14 @@ export function useRecordsView() {
   const isRecordsError = page.query.isError;
   const isFetchingNextPage = page.query.isFetchingNextPage;
   const loadMoreRecords = page.loadMore;
-  const grouped = useMemo(() => groupRecordsByDay(filteredRecords), [filteredRecords]);
+  const grouped = useMemo(
+    () =>
+      groupRecordsByDay(
+        filteredRecords,
+        (record) => record.billedInstallments?.[0]?.close ?? record.occurredAt,
+      ),
+    [filteredRecords],
+  );
   const filterCategory = categories.find((category) => category.id === recordFilters.categoryId);
   const activeFilters: Array<[keyof RecordFilters, string, string | undefined]> = [
     [
@@ -120,6 +127,16 @@ export function useRecordsView() {
       recordFilters.paymentStatus && recordFilters.paymentStatus !== "all"
         ? paymentStatusLabels[recordFilters.paymentStatus]
         : undefined,
+    ],
+    ["installmentsOnly", "Plan", recordFilters.installmentsOnly ? "Installments" : undefined],
+    [
+      "spendingBasis",
+      "Dates",
+      recordFilters.spendingBasis === "statement"
+        ? "Statement close"
+        : recordFilters.spendingBasis === "purchase"
+          ? "Purchase date"
+          : undefined,
     ],
     ["search", "Search", recordFilters.search?.trim()],
     ["note", "Note", recordFilters.note?.trim()],

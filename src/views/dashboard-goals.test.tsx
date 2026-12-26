@@ -23,7 +23,10 @@ vi.mock("@/providers/wallet-provider", () => ({
       isAllHistoryComplete: true,
     }),
 }));
-vi.mock("react-router-dom", () => ({ useNavigate: () => vi.fn() }));
+vi.mock("react-router-dom", () => ({
+  useNavigate: () => vi.fn(),
+  Link: ({ children }: PropsWithChildren) => <a>{children}</a>,
+}));
 vi.mock("@/lib/use-action-toast", () => ({
   useActionToast: () => ({ toast: null, runAction: vi.fn() }),
 }));
@@ -92,6 +95,13 @@ test("the expense pie formats converted totals in the primary currency", async (
     await act(async () => {
       tree = create(<DashboardView />);
     });
+    await act(async () => {
+      tree!.root
+        .findAllByType("button")
+        .find((button) => button.children.includes("Charts"))!
+        .props.onClick();
+      await import("@/features/overview/OverviewCharts");
+    });
     const tooltip = tree!.root.findByType(PieChart).findByType(Tooltip);
     const format = tooltip.props.formatter as ((value: number) => string) | undefined;
     expect(format?.(1234.56789)).toBe(
@@ -106,5 +116,12 @@ test("the expense pie formats converted totals in the primary currency", async (
 vi.mock("@/hooks/wallet-entities", async () => {
   const { legacyEntityHooks } = await import("@/test/legacy-wallet-view");
   const { useWallet } = await import("@/providers/wallet-provider");
-  return legacyEntityHooks(useWallet);
+  const hooks = legacyEntityHooks(useWallet);
+  return {
+    ...hooks,
+    useOverviewSummary: (selection: Parameters<typeof hooks.useAnalytics>[0]) => {
+      const report = hooks.useAnalytics(selection);
+      return report.totals;
+    },
+  };
 });

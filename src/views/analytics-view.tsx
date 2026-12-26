@@ -41,7 +41,6 @@ import { categoryBreakdown } from "@/lib/wallet-read-model";
 import { useWallet } from "@/providers/wallet-provider";
 
 export function AnalyticsView() {
-  const [purchaseBasis, setPurchaseBasis] = useState(false);
   const [budgetAssistantOpen, setBudgetAssistantOpen] = useState(false);
   const [budgetAssistantBusy, setBudgetAssistantBusy] = useState(false);
   const [selectedExpenseCategoryId, setSelectedExpenseCategoryId] = useState<string | undefined>();
@@ -54,7 +53,9 @@ export function AnalyticsView() {
     selectedDateRange,
     recordFilters,
     setRecordFilters,
+    clearRecordFilters,
   } = useWallet();
+  const [purchaseBasis, setPurchaseBasis] = useState(recordFilters.spendingBasis === "purchase");
   const selectedAccount = recordFilters.accountId
     ? dataset.accounts.find((account) => account.id === recordFilters.accountId)
     : undefined;
@@ -119,11 +120,13 @@ export function AnalyticsView() {
     }
   }
   function goToRecords(filters: Parameters<typeof setRecordFilters>[0]) {
+    clearRecordFilters();
     setRecordFilters({
       ...filters,
+      spendingBasis: purchaseBasis ? "purchase" : "statement",
       accountId: filters.accountId ?? selectedAccount?.id,
     });
-    void navigate("/records");
+    void navigate("/records", { state: { fromReport: true } });
   }
 
   return (
@@ -265,7 +268,13 @@ export function AnalyticsView() {
               </Badge>
             </div>
             <Progress
-              value={Math.max(0, Math.min(100, savingsRate))}
+              label="Savings rate"
+              value={savingsRate}
+              valueText={
+                Number.isFinite(savingsRate)
+                  ? Number(savingsRate.toFixed(2)) + "% saved"
+                  : "Rate unavailable"
+              }
               indicatorClassName="bg-emerald-500"
             />
             <p className="text-sm text-muted-foreground">
@@ -286,7 +295,13 @@ export function AnalyticsView() {
               <Badge variant="info">6-month reference</Badge>
             </div>
             <Progress
-              value={Math.min(100, (emergencyRunway.months / 6) * 100)}
+              label="Emergency fund coverage"
+              value={(emergencyRunway.months / 6) * 100}
+              valueText={
+                Number.isFinite(emergencyRunway.months)
+                  ? Number(emergencyRunway.months.toFixed(2)) + " months of 6"
+                  : "Coverage unavailable"
+              }
               indicatorClassName="bg-sky-500"
             />
             <p className="text-sm text-muted-foreground">
@@ -693,7 +708,15 @@ export function AnalyticsView() {
                   </p>
                 </div>
                 <Progress
-                  value={Number.isFinite(budget.percentage) ? budget.percentage : 0}
+                  label={budget.budget.name + " budget used"}
+                  value={budget.percentage}
+                  valueText={
+                    Number.isFinite(budget.percentage)
+                      ? Number(budget.percentage.toFixed(2)) +
+                        "% used" +
+                        (budget.percentage > 100 ? ", over budget" : "")
+                      : walletMessages.missingExchangeRate
+                  }
                   className="mt-3"
                   indicatorClassName={
                     budget.status === "exceeded"

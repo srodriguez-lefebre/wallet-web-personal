@@ -22,6 +22,8 @@ interface FormDialogProps {
   busyLabel?: string;
   canSubmit?: boolean;
   destructive?: boolean;
+  readOnly?: boolean;
+  footer?: ReactNode;
   className?: string;
   fieldsClassName?: string;
   returnFocus?: () => void;
@@ -39,6 +41,8 @@ export function FormDialog({
   busyLabel = "Saving...",
   canSubmit = true,
   destructive = false,
+  readOnly = false,
+  footer,
   className,
   fieldsClassName = "grid gap-4 md:grid-cols-2",
   onSubmit,
@@ -76,6 +80,7 @@ export function FormDialog({
           className="space-y-4"
           onSubmit={(event) => {
             event.preventDefault();
+            event.stopPropagation?.();
             if (!busy && canSubmit) finishAction(Promise.resolve(onSubmit(event)));
           }}
         >
@@ -87,22 +92,25 @@ export function FormDialog({
               {error}
             </div>
           )}
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
             <Button
               type="button"
               variant="outline"
               disabled={busy}
               onClick={() => onOpenChange(false)}
             >
-              Cancel
+              {readOnly ? "Close" : "Cancel"}
             </Button>
-            <Button
-              type="submit"
-              variant={destructive ? "destructive" : "default"}
-              disabled={busy || !canSubmit}
-            >
-              {busy ? busyLabel : saveLabel}
-            </Button>
+            {footer}
+            {!readOnly && (
+              <Button
+                type="submit"
+                variant={destructive ? "destructive" : "default"}
+                disabled={busy || !canSubmit}
+              >
+                {busy ? busyLabel : saveLabel}
+              </Button>
+            )}
           </div>
         </form>
       </DialogContent>

@@ -4,6 +4,7 @@ export {
   Input,
   Textarea,
   Select,
+  NativeSelect,
   MoneyInput,
   DateInput,
   DateTimeInput,

@@ -4,24 +4,25 @@
 
 @layer base {
   :root {
-    --background: 210 40% 98%;
-    --foreground: 222 47% 11%;
+    --background: 217 45% 97%;
+    --foreground: 219 48% 16%;
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
-    --primary: 212 84% 47%;
+    --card-foreground: 219 48% 16%;
+    --primary: 220 82% 43%;
     --primary-foreground: 0 0% 100%;
     --secondary: 210 30% 94%;
-    --secondary-foreground: 222 47% 11%;
-    --muted: 210 28% 93%;
-    --muted-foreground: 215 16% 46%;
+    --secondary-foreground: 219 48% 16%;
+    --muted: 216 42% 95%;
+    --muted-foreground: 217 24% 37%;
     --accent: 196 76% 45%;
     --accent-foreground: 0 0% 100%;
-    --destructive: 4 78% 58%;
+    --destructive: 355 77% 42%;
     --destructive-foreground: 0 0% 100%;
     --border: 214 32% 88%;
     --input: 214 32% 88%;
     --ring: 212 84% 47%;
-    --radius: 0.5rem;
+    --radius: 0.75rem;
+    color-scheme: light;
   }
 
   .dark {
@@ -29,16 +30,17 @@
     --foreground: 210 40% 96%;
     --card: 222 42% 12%;
     --card-foreground: 210 40% 96%;
-    --primary: 210 90% 62%;
+    --primary: 212 95% 74%;
+    color-scheme: dark;
     --primary-foreground: 222 47% 8%;
     --secondary: 217 33% 18%;
     --secondary-foreground: 210 40% 96%;
     --muted: 217 33% 18%;
-    --muted-foreground: 215 20% 70%;
+    --muted-foreground: 215 24% 76%;
     --accent: 190 76% 45%;
     --accent-foreground: 222 47% 8%;
-    --destructive: 4 78% 62%;
-    --destructive-foreground: 0 0% 100%;
+    --destructive: 355 90% 76%;
+    --destructive-foreground: 222 47% 8%;
     --border: 217 33% 20%;
     --input: 217 33% 20%;
     --ring: 210 90% 62%;
@@ -48,6 +50,9 @@
     @apply border-border;
   }
 
+  :focus-visible { outline: 2px solid hsl(var(--ring));outline-offset: 3px; }
+  input::placeholder,textarea::placeholder{color:hsl(var(--muted-foreground));opacity:1}
+  html {scroll-padding-block:1rem 6rem}
   body {
     @apply bg-background text-foreground antialiased;
     font-family:

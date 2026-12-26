@@ -37,9 +37,10 @@ export function useCardReads(selection: Selection) {
     setRefresh({ ready: false, error: "" });
     setAttempt((value) => value + 1);
   }, []);
-  const cards = useCards(selection, refresh.ready);
+  const cards = useCards(refresh.ready);
   return {
     ...cards,
+    selection,
     refreshError: refresh.error,
     isRefreshing: !refresh.ready && !refresh.error,
     retryRefresh,

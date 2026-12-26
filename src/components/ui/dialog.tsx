@@ -43,7 +43,7 @@ export const DialogContent = forwardRef<
       <DialogPrimitive.Content
         ref={ref}
         className={cn(
-          "fixed inset-0 z-50 m-auto grid h-fit max-h-[88vh] w-[calc(100vw-2rem)] max-w-xl gap-4 overflow-y-auto rounded-lg border bg-card p-5 text-card-foreground shadow-xl outline-none",
+          "fixed inset-x-0 bottom-0 z-50 m-auto grid h-fit max-h-[92dvh] w-full max-w-xl grid-cols-[minmax(0,1fr)] gap-4 overflow-y-auto overscroll-contain rounded-t-2xl border bg-card p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-card-foreground shadow-xl outline-none sm:inset-y-0 sm:max-h-[88dvh] sm:w-[calc(100vw-2rem)] sm:rounded-2xl sm:p-6",
           className,
         )}
         {...props}
@@ -51,7 +51,7 @@ export const DialogContent = forwardRef<
         <DialogPortalContainerContext.Provider value={portalContainer}>
           {children}
         </DialogPortalContainerContext.Provider>
-        <DialogPrimitive.Close className="absolute right-4 top-4 rounded-md p-1 text-muted-foreground transition hover:bg-secondary hover:text-foreground">
+        <DialogPrimitive.Close className="absolute right-3 top-3 rounded-full bg-muted p-2 text-muted-foreground transition hover:bg-secondary hover:text-foreground">
           <X className="h-4 w-4" />
           <span className="sr-only">Close</span>
         </DialogPrimitive.Close>

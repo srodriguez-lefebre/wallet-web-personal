@@ -1,12 +1,14 @@
 import { formatMoney } from "@shared/money";
 import { paymentStatusLabels, paymentTypeLabels, recordTypeLabels } from "@shared/constants";
 import { normalizeBankMerchant, recordReviewDate, splitImportNote } from "@shared/record-review";
-import { Trash2 } from "lucide-react";
+import { Archive } from "lucide-react";
 
 import type { PaymentType, WalletRecord } from "@shared/types";
 import type { RecordIndexes } from "./record-indexes";
 import type { useRecordsView } from "./use-records-view";
 
+import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
+import { ConfirmDialog } from "@/components/ui/form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CategoryIcon } from "@/components/wallet/category-icon";
@@ -80,69 +82,74 @@ export function RecordRow({
     record.suggestedCategoryId && !indexes.categoryParentIds.has(record.suggestedCategoryId)
       ? indexes.categories.get(record.suggestedCategoryId)
       : undefined;
+  const { confirm, confirmationProps } = useConfirmDialog();
+  const categoryName = category
+    ? (indexes.categoryNames.get(category.id) ?? category.name)
+    : record.type === "transfer"
+      ? "Transfer"
+      : "Uncategorized";
+  const merchant = record.counterpartyName || record.importMerchant;
+  const bill = record.billedInstallments;
+  const amount = bill?.length ? bill.reduce((sum, p) => sum + p.amount, 0) : record.amount;
+  const label = merchant || categoryName;
+  const source = [account?.name, creditCard && creditCard.name + " · " + creditCard.lastFour]
+    .filter(Boolean)
+    .join(" · ");
+  async function archive() {
+    if (
+      !(await confirm({
+        title: "Archive record?",
+        description:
+          label +
+          " · " +
+          formatMoney(record.amount, record.currency) +
+          " will be excluded from balances and reports. Restore it in Settings.",
+        confirmLabel: "Confirm archive",
+      }))
+    )
+      return;
+    await runAction(() => deleteRecord(record.id), {
+      processing: "Archiving record…",
+      success: "Record archived",
+      error: "Could not archive record",
+    });
+  }
   return (
     <article
       key={record.id}
-      className={cn(
-        "min-w-0 rounded-md border",
-        review
-          ? "border-amber-400 bg-amber-50 dark:border-amber-400/50 dark:bg-amber-500/15"
-          : "hover:border-primary/50",
-      )}
+      className={cn("min-w-0 py-2.5", review && "rounded-xl bg-amber-500/[0.05] px-2")}
     >
-      <div
-        className={cn(
-          "flex min-w-0 cursor-pointer flex-wrap items-center justify-between gap-2 rounded-md p-3 transition sm:flex-nowrap",
-          review ? "hover:bg-amber-100 dark:hover:bg-amber-500/20" : "hover:bg-secondary",
-        )}
-      >
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
         <button
           type="button"
           role="button"
           tabIndex={0}
           onClick={() => loadRecord(record)}
-          className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-nowrap"
+          className="group grid min-h-11 min-w-0 flex-1 basis-52 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5 rounded-xl text-left transition hover:bg-muted/70 sm:gap-3 sm:p-1"
         >
-          <div className="min-w-0 [overflow-wrap:anywhere]">
-            <div className="flex flex-wrap items-center gap-2">
-              <CategoryIcon icon={category?.icon} color={category?.color ?? "#0EA5E9"} size="sm" />
-              <p className="font-medium">
-                {category
-                  ? (indexes.categoryNames.get(category.id) ?? category.name)
-                  : record.type === "transfer"
-                    ? "Transfer"
-                    : "Uncategorized"}
-              </p>
-              <Badge
-                variant={
-                  record.type === "expense"
-                    ? "danger"
-                    : record.type === "income"
-                      ? "success"
-                      : "info"
-                }
-              >
-                {recordTypeLabels[record.type]}
-              </Badge>
-              <Badge variant={record.paymentStatus === "needs_review" ? "warning" : "muted"}>
-                {paymentStatusLabels[record.paymentStatus]}
-              </Badge>
-              {review && Date.parse(recordReviewDate(record)) > reviewSeenThrough && (
-                <Badge variant="warning">New</Badge>
-              )}
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">
-              <span className="font-medium text-foreground">
-                {[account?.name, creditCard && `${creditCard.name} **** ${creditCard.lastFour}`]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </span>
-              {record.importMerchant || record.counterpartyName
-                ? ` - ${record.importMerchant ?? record.counterpartyName}`
-                : " - No counterparty"}
-              {parsedNote.note ? ` - ${parsedNote.note}` : " - No note"}
+          <CategoryIcon
+            icon={category?.icon}
+            color={category?.color ?? "#2563EB"}
+            className="rounded-xl"
+          />
+          <div className="min-w-0 text-sm">
+            <p className="truncate font-semibold group-hover:text-primary" title={label}>
+              {label}
             </p>
-            <div className="mt-2 flex flex-wrap gap-1">
+            <p className="mt-0.5 truncate text-xs text-muted-foreground">
+              {merchant && <span>{categoryName}</span>}
+              {merchant && source && " · "}
+              {source}
+            </p>
+            {parsedNote.note && (
+              <p
+                className="mt-0.5 hidden truncate text-xs text-muted-foreground sm:block"
+                title={parsedNote.note}
+              >
+                {parsedNote.note}
+              </p>
+            )}
+            <div className="mt-1 hidden flex-wrap items-center gap-1 sm:flex">
               {tags.map((tag) =>
                 tag ? (
                   <Badge key={tag.id} variant="info">
@@ -150,9 +157,10 @@ export function RecordRow({
                   </Badge>
                 ) : null,
               )}
+              <span className="text-xs text-muted-foreground">{recordTypeLabels[record.type]}</span>
               <Badge
                 variant="muted"
-                className={`font-semibold ${paymentMethodClasses[record.paymentType]}`}
+                className={paymentMethodClasses[record.paymentType]}
                 style={
                   record.paymentType === "credit" && creditCard
                     ? {
@@ -166,23 +174,50 @@ export function RecordRow({
               </Badge>
             </div>
           </div>
-          <div className="text-right">
+          <div className="min-w-0 text-right">
             <p
-              className={
-                record.type === "expense"
-                  ? "font-semibold text-red-600"
-                  : record.type === "income"
-                    ? "font-semibold text-emerald-600"
-                    : "font-semibold text-sky-600"
-              }
+              className={cn(
+                "text-sm font-semibold tabular-nums sm:text-base",
+                record.type === "income" && "text-emerald-800 dark:text-emerald-300",
+                record.paymentStatus === "cancelled" && "line-through",
+              )}
             >
               {record.type === "expense" ? "-" : record.type === "income" ? "+" : ""}
-              {formatMoney(record.amount, record.currency)}
+              {formatMoney(amount, record.currency)}
             </p>
-            <p className="mt-1 text-sm font-semibold text-muted-foreground">
+            <p className="mt-1 hidden text-xs text-muted-foreground sm:block">
               {formatRecordDateTime(record.occurredAt)}
             </p>
+            {record.paymentStatus !== "cleared" && (
+              <Badge variant={review ? "warning" : "muted"} className="mt-1">
+                {paymentStatusLabels[record.paymentStatus]}
+              </Badge>
+            )}
+            {review && Date.parse(recordReviewDate(record)) > reviewSeenThrough && (
+              <Badge variant="warning">New</Badge>
+            )}
           </div>
+          {bill?.length ? (
+            <div className="col-span-full rounded-lg bg-primary/[0.07] p-2 text-xs">
+              <span className="font-semibold text-primary">
+                {bill
+                  .map(
+                    (part) =>
+                      "Installment " +
+                      part.number +
+                      "/" +
+                      record.installmentCount +
+                      " · " +
+                      formatMoney(part.amount, record.currency),
+                  )
+                  .join("  /  ")}
+              </span>
+              <p className="mt-1 text-muted-foreground">
+                Purchased {formatRecordDateTime(record.occurredAt)} ·{" "}
+                {formatMoney(record.amount, record.currency)} total
+              </p>
+            </div>
+          ) : null}
         </button>
         {creditCard &&
           record.installmentCount !== undefined &&
@@ -193,24 +228,24 @@ export function RecordRow({
               count={record.installmentCount}
               paid={record.installmentsPaid}
               runAction={runAction}
+              highlight={bill?.map((part) => part.number)}
             />
           )}
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={(event) => {
-            event.stopPropagation();
-            void runAction(() => deleteRecord(record.id), {
-              processing: "Deleting record...",
-              success: "Record deleted",
-              error: "Could not delete record",
-            }).catch(() => undefined);
-          }}
-          aria-label="Delete record"
-        >
-          <Trash2 className="h-4 w-4" />
-        </Button>
+        {!record.cardLock &&
+          !record.installmentCount &&
+          record.linkedCardRecordKind !== "refund" && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="hidden text-muted-foreground sm:inline-flex"
+              aria-label="Archive record"
+              onClick={() => void archive()}
+            >
+              <Archive size={16} />
+            </Button>
+          )}
       </div>
+      {confirmationProps.open && <ConfirmDialog {...confirmationProps} />}
       {review && (
         <ReviewRecordActions
           key={`${record.id}:${record.updatedAt ?? record.categoryId}`}

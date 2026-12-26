@@ -18,11 +18,14 @@ export function RecordDayGroup({
 }) {
   return (
     <div key={day}>
-      <div className="mb-2 flex items-center justify-between text-sm">
+      <div className="mb-1 flex items-center justify-between gap-3 text-xs text-muted-foreground">
         <p className="font-semibold">{format(parseISO(day), "dd/MM/yyyy")}</p>
-        <p className="text-muted-foreground">{records.length} records</p>
+        <div className="flex-1 border-t" />
+        <span>
+          {records.length} {records.length === 1 ? "record" : "records"}
+        </span>
       </div>
-      <div className="space-y-2">
+      <div className="divide-y">
         {records.map((record) => (
           <RecordRow key={record.id} record={record} model={model} indexes={indexes} />
         ))}

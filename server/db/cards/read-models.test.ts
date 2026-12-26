@@ -433,6 +433,17 @@ test("upcoming totals, unassigned credit and oldest unpaid statement agree after
   expect(grouped.find((row) => row.card.id === cardId)).toMatchObject({
     status: "overdue",
     dueDate: "2024-06-05",
+    upcomingPlans: [
+      {
+        id: purchaseId,
+        paid: 1,
+        number: 2,
+        nextAmount: 40,
+        total: 120,
+        remaining: 80,
+        due: "2024-06-05",
+      },
+    ],
     overLimit: true,
     unassignedCredit: 20,
   });

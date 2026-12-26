@@ -68,8 +68,8 @@ const InvestmentsView = lazy(() =>
   })),
 );
 const RecordsView = lazy(() =>
-  import("@/features/records/RecordsView").then((module) => ({
-    default: module.RecordsView,
+  import("@/features/records/RecordsRoute").then((module) => ({
+    default: module.RecordsRoute,
   })),
 );
 const CategoriesView = lazy(() =>

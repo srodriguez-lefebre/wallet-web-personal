@@ -1,11 +1,13 @@
-import { findExchangeRate } from "@shared/money";
+import { formatMoney, findExchangeRate } from "@shared/money";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 
 import { useRecordDraft } from "./use-record-draft";
 
+import type { PurchasePlan } from "@shared/schemas/records";
 import type { ChangeEvent } from "react";
 import type { CurrencyCode, RecordGoalAssociation, RecordType, WalletRecord } from "@shared/types";
 
+import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
 import { limitDecimalPlaces } from "@/lib/utils";
 import { scaleDraftAmount } from "@/lib/record-draft";
 import { sortCategoriesForSelect } from "@/lib/category-options";
@@ -106,6 +108,24 @@ export function useRecordForm() {
     destination?: { amount: string; converted: string };
   }>({});
   const recordSubmission = useRef(false);
+  const archive = useConfirmDialog();
+  const [scheduleDraft, setScheduleDraft] = useState<{ plan: PurchasePlan; key: string }>();
+  const scheduleKey = JSON.stringify([creditCardId, Number(amount), currency, occurredAtLocal]);
+  const staleSchedule = !!scheduleDraft && scheduleDraft.key !== scheduleKey;
+  const installments = scheduleDraft?.plan;
+  const applyPlan = (plan?: PurchasePlan) =>
+    setScheduleDraft(plan ? { key: scheduleKey, plan } : undefined);
+  const savedPlanChanged = (count: number) =>
+    setEditingRecord((record) =>
+      record
+        ? {
+            ...record,
+            installmentCount: count > 1 ? count : undefined,
+            installmentsPaid: count > 1 ? 0 : undefined,
+          }
+        : null,
+    );
+  const financialLock = Boolean(editingRecord?.installmentCount || editingRecord?.cardLock);
   const { toast, runAction } = useActionToast();
   const categories = useMemo(
     () => sortCategoriesForSelect(dataset.categories),
@@ -126,12 +146,13 @@ export function useRecordForm() {
   const statusOnlyCancellation = submitMode === "cancel";
   const reviewMetadataOnly = submitMode === "review";
   const canSubmit =
-    statusOnlyCancellation ||
-    (reviewMetadataOnly && !hasInvalidGoalAllocation) ||
-    (numericAmount > 0 &&
-      Boolean(accountId || (type === "expense" && creditCardId)) &&
-      (type === "transfer" ? Boolean(destinationAccountId) : Boolean(categoryId)) &&
-      !hasInvalidGoalAllocation);
+    !staleSchedule &&
+    (statusOnlyCancellation ||
+      (reviewMetadataOnly && !hasInvalidGoalAllocation) ||
+      (numericAmount > 0 &&
+        Boolean(accountId || (type === "expense" && creditCardId)) &&
+        (type === "transfer" ? Boolean(destinationAccountId) : Boolean(categoryId)) &&
+        !hasInvalidGoalAllocation));
   function updateGoalAssociation(goalId: string, patch: Partial<RecordGoalAssociation>) {
     setGoalAssociations((current) =>
       current.map((association) =>
@@ -143,6 +164,7 @@ export function useRecordForm() {
     if (!newRecordRequestId || openedNewRecordRef.current === newRecordRequestId) return;
     queueMicrotask(() => {
       recordDraftRevision.current += 1;
+      setScheduleDraft(undefined);
       openedNewRecordRef.current = newRecordRequestId;
       const now = new Date();
       const requested = dataset.creditCards.find(
@@ -183,6 +205,7 @@ export function useRecordForm() {
   ]);
   function resetForm(nextType: RecordType = "expense") {
     recordDraftRevision.current += 1;
+    setScheduleDraft(undefined);
     conversionBasis.current = {};
     setTemplateNotice("");
     setEditingRecord(null);
@@ -194,6 +217,7 @@ export function useRecordForm() {
   }
   function loadRecord(record: WalletRecord) {
     recordDraftRevision.current += 1;
+    setScheduleDraft(undefined);
     setTemplateNotice("");
     setEditingRecord(structuredClone(record));
     setDraft(draftFromRecord(record));
@@ -238,7 +262,11 @@ export function useRecordForm() {
   }
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    if (recordSubmission.current) return;
+    if (recordSubmission.current || staleSchedule) return;
+    if (installments && (!creditCardId || type !== "expense" || paymentStatus === "cancelled")) {
+      setMoneyError("Remove the draft schedule or select an active credit purchase.");
+      return;
+    }
     if (creditCardId && type !== "expense" && !editingLinkedRefund && !statusOnlyCancellation) {
       setMoneyError(
         "Use Cards to refund a purchase. Income and transfers cannot select a credit card.",
@@ -265,6 +293,7 @@ export function useRecordForm() {
           () =>
             updateRecord(editingId, {
               ...patch.patch,
+              ...(installments ? { installments } : {}),
               expectedUpdatedAt: editingRecord?.updatedAt,
             }),
           {
@@ -277,11 +306,14 @@ export function useRecordForm() {
           return;
         }
       } else if (created?.ok) {
-        const actionResult = await runAction(() => addRecord(created.value), {
-          processing: "Creating record...",
-          success: "Record created",
-          error: "Could not create record",
-        });
+        const actionResult = await runAction(
+          () => addRecord(installments ? { ...created.value, installments } : created.value),
+          {
+            processing: "Creating record...",
+            success: "Record created",
+            error: "Could not create record",
+          },
+        );
         if (!actionResult.ok) {
           return;
         }
@@ -292,13 +324,23 @@ export function useRecordForm() {
     if (revision === recordDraftRevision.current) closeRecordDialog();
   }
   async function handleDeleteEditingRecord() {
-    if (!editingId) return;
+    if (!editingId || !editingRecord) return;
+    if (
+      !(await archive.confirm({
+        title: "Archive record?",
+        description:
+          formatMoney(editingRecord.amount, editingRecord.currency) +
+          " will be excluded from balances and reports. You can restore the record in Settings.",
+        confirmLabel: "Archive record",
+      }))
+    )
+      return;
     {
       {
         const actionResult = await runAction(() => deleteRecord(editingId), {
-          processing: "Deleting record...",
-          success: "Record deleted",
-          error: "Could not delete record",
+          processing: "Archiving record…",
+          success: "Record archived",
+          error: "Could not archive record",
         });
         if (!actionResult.ok) {
           return;
@@ -343,6 +385,12 @@ export function useRecordForm() {
   };
   return {
     isRecordDialogOpen,
+    installments,
+    applyPlan,
+    staleSchedule,
+    savedPlanChanged,
+    financialLock,
+    confirmationProps: archive.confirmationProps,
     closeRecordDialog,
     setIsRecordDialogOpen,
     editingId,

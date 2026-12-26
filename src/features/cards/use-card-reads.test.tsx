@@ -73,22 +73,24 @@ beforeEach(() => {
       response({ ...boot, reference: refs }),
     ),
     http.get("http://test.local/api/wallet/reference", () => response(refs)),
-    http.get(`http://test.local/api/cards/${id}/summary`, () => {
+    http.get("http://test.local/api/cards/summaries", () => {
       reads++;
-      return response({
-        card,
-        usedLimit: 100,
-        availableLimit: 900,
-        utilizationPercent: 10,
-        currentCycleStart: "2026-10-21",
-        currentCycleEnd: "2026-11-20",
-        lastClosingDate: "2026-10-20",
-        dueDate: "2026-11-05",
-        currentCycle: [],
-        outstanding: [{ currency: "UYU", amount: 100 }],
-        statementDue: [],
-        status: "ok",
-      });
+      return response([
+        {
+          card,
+          usedLimit: 100,
+          availableLimit: 900,
+          utilizationPercent: 10,
+          currentCycleStart: "2026-10-21",
+          currentCycleEnd: "2026-11-20",
+          lastClosingDate: "2026-10-20",
+          dueDate: "2026-11-05",
+          currentCycle: [],
+          outstanding: [{ currency: "UYU", amount: 100 }],
+          statementDue: [],
+          status: "ok",
+        },
+      ]);
     }),
     http.get(`http://test.local/api/cards/${id}/category-usage`, () => {
       reads++;
@@ -142,7 +144,7 @@ test("Cards refreshes once in StrictMode before loading its complete derived rea
   release();
   await screen.findByText("1 cards ready");
   expect(refreshes).toBe(1);
-  expect(reads).toBe(4);
+  expect(reads).toBe(2);
 });
 
 test("a failed derived refresh waits for an explicit retry and never loads partial card data", async () => {
@@ -164,5 +166,5 @@ test("a failed derived refresh waits for an explicit retry and never loads parti
   fireEvent.click(screen.getByText("Retry cards"));
   await screen.findByText("1 cards ready");
   expect(refreshes).toBe(2);
-  expect(reads).toBe(4);
+  expect(reads).toBe(2);
 });

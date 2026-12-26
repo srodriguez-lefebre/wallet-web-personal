@@ -111,6 +111,7 @@ async function detail(query = "") {
 }
 
 test("navigating to another card discards the previous card's movement draft", async () => {
+  dataset.creditCards[0]!.isActive = true;
   dataset.creditCards.push({
     ...dataset.creditCards[0]!,
     id: "second-card",
@@ -147,7 +148,7 @@ test("navigating to another card discards the previous card's movement draft", a
   const movement = () =>
     tree!.root
       .findAllByType("form")
-      .find((form) => form.props.className === "grid gap-4 md:grid-cols-3");
+      .find((form) => form.findAllByProps({ type: "date" }).length > 0);
   expect(movement()).toBeDefined();
   await act(async () =>
     movement()!

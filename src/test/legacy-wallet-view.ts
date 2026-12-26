@@ -45,7 +45,7 @@ import type { ClientInput } from "@/services/api-client";
 import { formatCategoryName } from "@/lib/category-options";
 import { normalizeGlobalSearch } from "@/lib/global-search";
 import { reportDataset } from "@/lib/preferences";
-import { selectPendingCardStatements } from "@/lib/cards-presentation";
+import { cardStatementBalanceAsOf, selectPendingCardStatements } from "@/lib/cards-presentation";
 
 type Fixture = {
   dataset?: WalletDataset;
@@ -269,7 +269,7 @@ export function legacyEntityHooks(getWallet: () => Fixture) {
       }));
       return {
         model: complete ? model : undefined,
-        totals: query({ categories }),
+        totals: query({ categories, ...summary, primaryCurrency: data.settings.primaryCurrency }),
         isPending: !complete,
         isError: false,
       };
@@ -314,17 +314,29 @@ export function legacyEntityHooks(getWallet: () => Fixture) {
       return {
         card,
         summary: query(card ? calculateCreditCardSummary(data, card, new Date()) : undefined),
-        ledger: query(
+        activity: query(
           complete
             ? {
-                creditCardRecords: data.creditCardRecords.filter((row) => row.creditCardId === id),
-                creditCardStatements: data.creditCardStatements.filter(
-                  (row) => row.creditCardId === id,
-                ),
-                creditCardPayments: data.creditCardPayments.filter(
-                  (row) => row.creditCardId === id,
-                ),
-                creditCardPaymentAllocations: data.creditCardPaymentAllocations,
+                pages: [
+                  {
+                    movements: data.creditCardRecords.filter(
+                      (row) =>
+                        row.creditCardId === id &&
+                        (!row.installment || row.installment.number === 1),
+                    ),
+                    payments: data.creditCardPayments.filter((row) => row.creditCardId === id),
+                    statements: data.creditCardStatements
+                      .filter((row) => row.creditCardId === id)
+                      .map((statement) => ({
+                        statement,
+                        ...cardStatementBalanceAsOf(data, statement),
+                        installments: [],
+                        upcomingPayments: 0,
+                      })),
+                    forecast: [],
+                    next: null,
+                  },
+                ],
               }
             : undefined,
           !complete,

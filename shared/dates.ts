@@ -93,9 +93,12 @@ export function isRecordInRange(record: WalletRecord, from?: string, to?: string
   return afterFrom && beforeTo;
 }
 
-export function groupRecordsByDay(records: WalletRecord[]) {
+export function groupRecordsByDay(
+  records: WalletRecord[],
+  getDate: (record: WalletRecord) => string = (record) => record.occurredAt,
+) {
   return records.reduce<Record<string, WalletRecord[]>>((groups, record) => {
-    const key = format(parseISO(record.occurredAt), "yyyy-MM-dd");
+    const key = format(parseISO(getDate(record)), "yyyy-MM-dd");
     groups[key] = groups[key] ?? [];
     groups[key].push(record);
     return groups;

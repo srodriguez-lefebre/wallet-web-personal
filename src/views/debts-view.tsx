@@ -697,6 +697,7 @@ export function DebtsView() {
 
               {hasAmount ? (
                 <Progress
+                  label={debt.name + " paid"}
                   value={debtProgress(debt)}
                   className="mt-4"
                   indicatorClassName={

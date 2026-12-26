@@ -4,6 +4,7 @@ import type { CardDraft } from "@/lib/card-draft";
 
 import {
   Field,
+  NativeSelect,
   Input,
   Textarea,
   MoneyInput,
@@ -105,6 +106,30 @@ export function CardFormDialog({
           value={draft.dueDay}
           onChange={(event) => onFieldChange("dueDay", event.target.value)}
         />
+      </Field>
+      <Field
+        label="Billing time zone"
+        htmlFor={id + "-zone"}
+        description={
+          editingId
+            ? "Changes apply to new purchases. Existing closing dates stay fixed."
+            : "The issuing bank closes the statement at the end of its day."
+        }
+        className="md:col-span-2"
+      >
+        <NativeSelect
+          id={id + "-zone"}
+          value={draft.billingTimeZone}
+          onChange={(e) =>
+            onFieldChange(
+              "billingTimeZone",
+              e.target.value === "UTC" ? "UTC" : "America/Montevideo",
+            )
+          }
+        >
+          <option value="America/Montevideo">Montevideo</option>
+          <option value="UTC">UTC</option>
+        </NativeSelect>
       </Field>
       <Field label="Color" htmlFor={`${id}-color`}>
         <ColorInput

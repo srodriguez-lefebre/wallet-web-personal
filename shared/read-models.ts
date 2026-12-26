@@ -163,6 +163,8 @@ export const walletBootstrapModelSchema = z.object({
   serverDate: z.string(),
 });
 export const recordFiltersModelSchema = z.object({
+  installmentsOnly: z.literal("true").optional(),
+  spendingBasis: z.enum(["statement", "purchase"]).optional(),
   type: z.union([recordTypeModelSchema, z.literal("all")]).optional(),
   accountId: z.string().optional(),
   creditCardId: z.string().optional(),

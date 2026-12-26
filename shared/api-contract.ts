@@ -12,6 +12,7 @@ import { archivePage, archiveParams, archiveQuery, restoreResult } from "./archi
 import { analyticsQuerySchema, analyticsSummarySchema } from "./analytics-contract.js";
 import {
   cardAgendaQuerySchema,
+  nextCardInstallment,
   cardScheduleSchema,
   scheduleQuery,
   cardActivityQuery,
@@ -223,7 +224,9 @@ const specialResponses = {
   "cards.mailSettings": cardMailSettingsResponseSchema,
   "cards.replaceMailSettings": cardMailSettingsResponseSchema,
   "cards.summary": cardSummary,
-  "cards.summaries": z.array(cardSummary),
+  "cards.summaries": z.array(
+    cardSummary.extend({ upcomingPlans: z.array(nextCardInstallment).optional() }),
+  ),
 };
 type ResponseSchema<Id extends string> = Id extends keyof typeof specialResponses
   ? (typeof specialResponses)[Id]

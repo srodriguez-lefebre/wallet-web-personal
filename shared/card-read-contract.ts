@@ -9,6 +9,21 @@ import {
   walletDatasetSchema,
 } from "./schemas.js";
 
+export const nextCardInstallment = z.object({
+  id: uuidSchema,
+  walletId: uuidSchema.nullable(),
+  name: z.string(),
+  count: z.number().int(),
+  paid: z.number().int(),
+  number: z.number().int(),
+  currency: currencySchema,
+  total: z.number(),
+  remaining: z.number(),
+  nextAmount: z.number(),
+  due: z.string(),
+  statementId: uuidSchema.nullable(),
+});
+export type NextCardInstallment = z.infer<typeof nextCardInstallment>;
 export const cardAgendaQuerySchema = referenceQuerySchema;
 const currencyAmounts = z.array(z.object({ currency: currencySchema, amount: z.number() }));
 export const cardAgendaSchema = z.array(
@@ -62,7 +77,13 @@ export const cardActivityQuery = z.object({
   offset: z.coerce.number().int().min(0).max(10_000_000).default(0),
 });
 export const cardActivitySchema = z.object({
-  movements: walletDatasetSchema.shape.creditCardRecords,
+  movements: z.array(
+    walletDatasetSchema.shape.creditCardRecords.element.safeExtend({
+      settledParts: z.number().int().optional(),
+      refundable: z.number().nonnegative().optional(),
+      locked: z.boolean().optional(),
+    }),
+  ),
   payments: walletDatasetSchema.shape.creditCardPayments,
   next: z.number().int().nonnegative().nullable(),
   statements: z.array(

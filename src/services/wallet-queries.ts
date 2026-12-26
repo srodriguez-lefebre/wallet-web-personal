@@ -120,6 +120,32 @@ export function analyticsQueryOptions(
     queryFn: ({ signal }) => client["analytics.summary"]({ query, signal }),
   });
 }
+export function cardSummariesQueryOptions(client: WalletClient) {
+  return queryOptions({
+    queryKey: ["card-summary", "all"] as const,
+    queryFn: ({ signal }) => client["cards.summaries"]({ signal }),
+  });
+}
+export function cardScheduleQueryOptions(
+  client: WalletClient,
+  id: string,
+  query: NonNullable<ClientInput<"cards.schedule">["query"]>,
+) {
+  return queryOptions({
+    queryKey: ["card-ledger", id, "schedule", query] as const,
+    queryFn: ({ signal }) => client["cards.schedule"]({ params: { id }, query, signal }),
+    staleTime: 0,
+  });
+}
+export function cardActivityQueryOptions(client: WalletClient, id: string) {
+  return infiniteQueryOptions({
+    queryKey: ["card-ledger", id, "activity"] as const,
+    initialPageParam: 0,
+    queryFn: ({ pageParam, signal }) =>
+      client["cards.activity"]({ params: { id }, query: { offset: pageParam }, signal }),
+    getNextPageParam: (page) => page.next,
+  });
+}
 export function cardSummaryQueryOptions(client: WalletClient, id: string) {
   return queryOptions({
     queryKey: ["card-summary", id] as const,

@@ -98,7 +98,9 @@ test("the native edit button has no nested controls and deleting does not open t
   const edit = screen.getByRole("button", { name: /Uncategorized/ });
   expect(edit.tagName).toBe("BUTTON");
   expect(edit.querySelector("button,input,select,a")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Delete record" }));
+  fireEvent.click(screen.getByRole("button", { name: "Archive record" }));
+  expect(model.deleteRecord).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Confirm archive" }));
   await waitFor(() => expect(model.deleteRecord).toHaveBeenCalledWith(record.id));
   expect(model.loadRecord).not.toHaveBeenCalled();
   fireEvent.click(edit);

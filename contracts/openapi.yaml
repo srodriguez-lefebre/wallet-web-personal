@@ -2942,6 +2942,71 @@ paths:
                           type: string
                         unassignedCredit:
                           type: number
+                        upcomingPlans:
+                          items:
+                            additionalProperties: false
+                            properties:
+                              count:
+                                maximum: 9007199254740991
+                                minimum: -9007199254740991
+                                type: integer
+                              currency:
+                                enum:
+                                  - UYU
+                                  - USD
+                                  - EUR
+                                  - BRL
+                                  - ARS
+                                type: string
+                              due:
+                                type: string
+                              id:
+                                format: uuid
+                                pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                type: string
+                              name:
+                                type: string
+                              nextAmount:
+                                type: number
+                              number:
+                                maximum: 9007199254740991
+                                minimum: -9007199254740991
+                                type: integer
+                              paid:
+                                maximum: 9007199254740991
+                                minimum: -9007199254740991
+                                type: integer
+                              remaining:
+                                type: number
+                              statementId:
+                                anyOf:
+                                  - format: uuid
+                                    pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                    type: string
+                                  - type: "null"
+                              total:
+                                type: number
+                              walletId:
+                                anyOf:
+                                  - format: uuid
+                                    pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                    type: string
+                                  - type: "null"
+                            required:
+                              - id
+                              - walletId
+                              - name
+                              - count
+                              - paid
+                              - number
+                              - currency
+                              - total
+                              - remaining
+                              - nextAmount
+                              - due
+                              - statementId
+                            type: object
+                          type: array
                         usedLimit:
                           type: number
                         utilizationPercent:
@@ -3421,6 +3486,8 @@ paths:
                                 - purchase
                                 - refund
                               type: string
+                            locked:
+                              type: boolean
                             note:
                               type: string
                             occurredAt:
@@ -3434,6 +3501,13 @@ paths:
                               format: uuid
                               pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                               type: string
+                            refundable:
+                              minimum: 0
+                              type: number
+                            settledParts:
+                              maximum: 9007199254740991
+                              minimum: -9007199254740991
+                              type: integer
                             statementId:
                               format: uuid
                               pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
@@ -11930,6 +12004,13 @@ paths:
             enum:
               - exact
               - descendants
+            type: string
+        - in: query
+          name: recordId
+          required: false
+          schema:
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
             type: string
         - in: query
           name: installmentsOnly

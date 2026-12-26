@@ -1,42 +1,52 @@
 import { formatMoney } from "@shared/money";
-import { CreditCard as CreditCardIcon, Plus } from "lucide-react";
-import { FormEvent, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import {
-  CartesianGrid,
-  Cell,
-  Legend,
-  Line,
-  LineChart,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { CreditCard as CreditCardIcon, Plus, ChevronDown } from "lucide-react";
+import { FormEvent, lazy, Suspense, useState } from "react";
+import { Link } from "react-router-dom";
 
 import type { CreditCard } from "@shared/types";
 
+import { CardLimit } from "@/features/cards/CardLimit";
+import { StatementAgenda } from "@/features/cards/StatementAgenda";
+import { UpcomingPlans } from "@/features/cards/UpcomingPlans";
+import { ConfirmDialog } from "@/components/ui/form";
+import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
 import { readableForeground } from "@/lib/palette";
 import { PageHeader } from "@/components/page/page-header";
 import { ReadState } from "@/components/page/read-state";
 import { ActionToast } from "@/components/ui/action-toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
-import { LimitUsageAlert } from "@/components/wallet/limit-usage-alert";
+import { Card, CardContent } from "@/components/ui/card";
 import { CardFormDialog } from "@/features/cards/CardFormDialog";
 import { CardMailSettingsDialog } from "@/features/cards/CardMailSettingsDialog";
 import { useCardReads } from "@/features/cards/use-card-reads";
 import { draftFromCard, emptyDraft, type CardDraft } from "@/lib/card-draft";
 import { useActionToast } from "@/lib/use-action-toast";
-import { formatCalendarDate } from "@/lib/utils";
 import { useWallet } from "@/providers/wallet-provider";
 
+const CardInsights = lazy(() => import("@/features/cards/CardInsights"));
 export function CardsView() {
-  const navigate = useNavigate();
+  const { confirm, confirmationProps } = useConfirmDialog();
+  const [expanded, setExpanded] = useState<string>();
+  async function archive(card: CreditCard) {
+    if (
+      !(await confirm({
+        title: "Archive card?",
+        description:
+          card.name +
+          " • " +
+          card.lastFour +
+          " will no longer accept new purchases. Its history and outstanding statements remain available. You can restore it in Settings.",
+        confirmLabel: "Archive card",
+      }))
+    )
+      return;
+    await runAction(() => deleteCreditCard(card.id), {
+      processing: "Archiving card…",
+      success: "Card archived",
+      error: "Could not archive card",
+    });
+  }
   const {
     dataset,
     selectedMonth,
@@ -108,6 +118,7 @@ export function CardsView() {
       limitCurrency: draft.limitCurrency,
       closingDay,
       dueDay,
+      billingTimeZone: draft.billingTimeZone,
       color: draft.color,
       icon: "credit-card",
       isActive: true,
@@ -158,7 +169,7 @@ export function CardsView() {
       <ActionToast toast={toast} />
       <PageHeader
         title="Cards"
-        description="Track credit limits, billing cycles, statements and payments without changing bank balances when you spend."
+        description={"Statements & installments · " + dataset.settings.primaryCurrency}
       >
         <Button onClick={startCreate}>
           <Plus className="mr-2 h-4 w-4" />
@@ -184,282 +195,101 @@ export function CardsView() {
         />
       )}
 
+      {confirmationProps.open && <ConfirmDialog {...confirmationProps} />}
       {hasCardData ? (
-        <div className="grid gap-4 xl:grid-cols-2">
-          {cardSummaries.map(({ summary, categoryUsage, expenseTrend }) => {
-            const cardStatements = pendingStatements.filter(
-              (entry) => entry.card.id === summary.card.id,
-            );
-            const chartData = [
-              ...categoryUsage.map((category) => ({
-                ...category,
-                value: category.amount,
-              })),
-              ...(summary.availableLimit > 0
-                ? [
-                    {
-                      id: "available",
-                      name: "Free",
-                      color: "hsl(var(--muted))",
-                      amount: summary.availableLimit,
-                      value: summary.availableLimit,
-                    },
-                  ]
-                : []),
-            ];
-
-            return (
-              <Card
-                key={summary.card.id}
-                className={`transition hover:border-primary/50 hover:shadow-md ${!summary.card.isActive ? "opacity-60" : ""}`}
-              >
-                <CardHeader className="flex flex-row items-start justify-between space-y-0">
-                  <div className="flex items-center gap-3">
-                    <div
-                      className="grid h-10 w-10 place-items-center rounded-md text-white"
-                      style={{
-                        backgroundColor: summary.card.color,
-                        color: readableForeground(summary.card.color),
-                      }}
+        <>
+          <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1.22fr)_minmax(0,1fr)]">
+            <StatementAgenda entries={pendingStatements} />
+            <UpcomingPlans
+              summaries={cardSummaries.map((item) => item.summary)}
+              runAction={runAction}
+            />
+          </div>
+          {!!cardSummaries.length && (
+            <h2 className="text-lg font-semibold tracking-tight">Credit limits</h2>
+          )}
+          <div className="grid min-w-0 items-start gap-4 md:grid-cols-2 2xl:grid-cols-3">
+            {cardSummaries.map(({ summary }) => {
+              const { card } = summary;
+              const active = expanded === card.id;
+              return (
+                <Card className="min-w-0 space-y-4 p-4 sm:p-5" key={card.id}>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <Link
+                      className="flex min-w-0 flex-1 items-center gap-3 hover:underline"
+                      to={"/cards/" + card.id}
                     >
-                      <CreditCardIcon className="h-5 w-5" />
-                    </div>
-                    <div>
-                      <CardTitle>
-                        <Link
-                          className="rounded-sm hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-                          to={`/cards/${summary.card.id}`}
-                        >
-                          {summary.card.name}
-                        </Link>
-                      </CardTitle>
-                      <p className="text-sm text-muted-foreground">
-                        {summary.card.issuer} •••• {summary.card.lastFour}
-                      </p>
-                    </div>
-                  </div>
-                  <Badge variant={summary.status === "ok" ? "success" : "danger"}>
-                    {summary.status.replace("_", " ")}
-                  </Badge>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  {hasCardData && (
-                    <LimitUsageAlert utilizationPercent={summary.utilizationPercent} />
-                  )}
-                  <div className="grid items-center gap-4 sm:grid-cols-[11rem_1fr]">
-                    <div className="relative h-44 min-w-0">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <PieChart>
-                          <Pie
-                            data={chartData}
-                            dataKey="value"
-                            nameKey="name"
-                            innerRadius={52}
-                            outerRadius={76}
-                            paddingAngle={2}
-                            strokeWidth={0}
-                          >
-                            {chartData.map((item) => (
-                              <Cell key={item.id} fill={item.color} />
-                            ))}
-                          </Pie>
-                          <Tooltip
-                            formatter={(value) =>
-                              formatMoney(Number(value), summary.card.limitCurrency)
-                            }
-                          />
-                        </PieChart>
-                      </ResponsiveContainer>
-                      <div className="pointer-events-none absolute inset-0 grid place-content-center text-center">
-                        <p className="text-xs text-muted-foreground">Free</p>
-                        <p className="text-sm font-semibold">
-                          {formatMoney(summary.availableLimit, summary.card.limitCurrency)}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="space-y-3">
-                      <div className="grid grid-cols-2 gap-3 text-sm">
-                        <div>
-                          <p className="text-muted-foreground">Used</p>
-                          <p className="font-semibold">
-                            {formatMoney(summary.usedLimit, summary.card.limitCurrency)}
-                          </p>
-                        </div>
-                        <div>
-                          <p className="text-muted-foreground">Available</p>
-                          <p className="font-semibold">
-                            {formatMoney(summary.availableLimit, summary.card.limitCurrency)}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="grid gap-1.5 text-xs sm:grid-cols-2">
-                        {chartData.map((item) => (
-                          <div key={item.id} className="flex min-w-0 items-center gap-2">
-                            <span
-                              className="h-2.5 w-2.5 shrink-0 rounded-full"
-                              style={{
-                                backgroundColor: item.color,
-                                color: readableForeground(item.color),
-                              }}
-                            />
-                            <span className="truncate text-muted-foreground">{item.name}</span>
-                            <span className="ml-auto font-medium">
-                              {formatMoney(item.amount, summary.card.limitCurrency)}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                  <Progress
-                    value={Math.min(100, summary.utilizationPercent)}
-                    indicatorStyle={{ backgroundColor: summary.card.color }}
-                  />
-                  <div className="space-y-2 text-xs text-muted-foreground">
-                    <p>
-                      Current cycle: {formatCalendarDate(summary.currentCycleStart)} –{" "}
-                      {formatCalendarDate(summary.currentCycleEnd)}
-                    </p>
-                    <p>Closes {formatCalendarDate(summary.currentCycleEnd)}</p>
-                    {!hasCardData ? (
-                      <p>Loading closed statements...</p>
-                    ) : cardStatements.length ? (
-                      cardStatements.map((entry) => (
-                        <button
-                          key={entry.statement.id}
-                          type="button"
-                          className="block w-full rounded-md border p-2 text-left hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring"
-                          onKeyDown={(event) => event.stopPropagation()}
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            void navigate(entry.href);
-                          }}
-                        >
-                          <span className="block">
-                            Statement closed {formatCalendarDate(entry.statement.cycleEnd)}
-                          </span>
-                          <span className="block font-medium text-foreground">
-                            {entry.urgency === "overdue" ? "Overdue" : "Due"}{" "}
-                            {formatCalendarDate(entry.statement.dueAt)} ·{" "}
-                            {formatMoney(
-                              entry.dueAmountInLimitCurrency,
-                              summary.card.limitCurrency,
-                            )}
-                          </span>
-                        </button>
-                      ))
-                    ) : (
-                      <p>No closed statement pending</p>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {summary.outstanding.map((item) => (
-                      <Badge key={item.currency} variant="muted">
-                        Outstanding {formatMoney(item.amount, item.currency)}
-                      </Badge>
-                    ))}
-                  </div>
-                  <div className="flex gap-2">
-                    <Button
-                      className="border-transparent text-white hover:opacity-90"
-                      style={{
-                        backgroundColor: summary.card.color,
-                        color: readableForeground(summary.card.color),
-                      }}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        void navigate(`/cards/${summary.card.id}`);
-                      }}
-                    >
-                      Open
-                    </Button>
-                    <Button
-                      variant="outline"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        startEdit(summary.card);
-                      }}
-                    >
-                      Edit
-                    </Button>
-                    {summary.card.isActive && (
-                      <Button variant="outline" onClick={() => setNoticeCard(summary.card)}>
-                        Bank notices
-                      </Button>
-                    )}
-                    {summary.card.isActive ? (
-                      <Button
-                        variant="ghost"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          void runAction(() => deleteCreditCard(summary.card.id), {
-                            processing: "Archiving card...",
-                            success: "Card archived",
-                            error: "Could not archive card",
-                          });
+                      <span
+                        className="grid h-11 w-16 shrink-0 place-items-center rounded-xl shadow-sm"
+                        style={{
+                          color: readableForeground(card.color),
+                          backgroundColor: card.color,
                         }}
                       >
-                        Archive
-                      </Button>
-                    ) : null}
+                        <CreditCardIcon size={23} aria-hidden />
+                      </span>
+                      <div className="min-w-0">
+                        <h3 className="font-semibold [overflow-wrap:anywhere]">{card.name}</h3>
+                        <p className="text-xs text-muted-foreground">
+                          {card.issuer} · •••• {card.lastFour}
+                        </p>
+                      </div>
+                    </Link>
+                    {!card.isActive && <Badge variant="muted">Archived</Badge>}
                   </div>
-                  <div className="rounded-md border bg-card/60 p-3">
-                    <div className="mb-3 flex items-center justify-between gap-2">
-                      <p className="text-sm font-semibold">Expense trend by period</p>
-                      <Badge variant="muted">{dataset.settings.primaryCurrency}</Badge>
+                  <CardLimit summary={summary} />
+                  {summary.outstanding.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {summary.outstanding.map((item) => (
+                        <Badge key={item.currency} variant="muted">
+                          Outstanding {formatMoney(item.amount, item.currency)}
+                        </Badge>
+                      ))}
                     </div>
-                    <div className="h-56 min-w-0">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <LineChart data={expenseTrend}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                          <XAxis dataKey="day" tickLine={false} axisLine={false} />
-                          <YAxis
-                            width={80}
-                            tickLine={false}
-                            axisLine={false}
-                            tickFormatter={(value) =>
-                              formatMoney(Number(value), dataset.settings.primaryCurrency)
-                            }
-                          />
-                          <Tooltip
-                            formatter={(value) =>
-                              formatMoney(Number(value), dataset.settings.primaryCurrency)
-                            }
-                          />
-                          <Legend />
-                          <Line
-                            type="monotone"
-                            dataKey="current"
-                            name="Current period"
-                            stroke={summary.card.color}
-                            strokeWidth={3}
-                            dot={false}
-                          />
-                          <Line
-                            type="monotone"
-                            dataKey="previous"
-                            name="Previous period"
-                            stroke="#F59E0B"
-                            strokeWidth={2}
-                            dot={false}
-                          />
-                          <Line
-                            type="monotone"
-                            dataKey="previousPrevious"
-                            name="Two periods ago"
-                            stroke="#94A3B8"
-                            strokeWidth={2}
-                            dot={false}
-                          />
-                        </LineChart>
-                      </ResponsiveContainer>
-                    </div>
+                  )}
+                  <div className="flex flex-wrap gap-2">
+                    <Button className="grow" asChild>
+                      <Link to={"/cards/" + card.id}>Open</Link>
+                    </Button>
+                    {card.isActive && (
+                      <>
+                        <Button variant="outline" className="grow" onClick={() => startEdit(card)}>
+                          Edit
+                        </Button>
+                        <Button
+                          variant="outline"
+                          className="grow"
+                          onClick={() => setNoticeCard(card)}
+                        >
+                          Bank notices
+                        </Button>
+                        <Button variant="ghost" className="grow" onClick={() => void archive(card)}>
+                          Archive
+                        </Button>
+                      </>
+                    )}
                   </div>
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
+                  <div className="min-w-0 border-t pt-2">
+                    <button
+                      type="button"
+                      aria-expanded={active}
+                      className="flex min-h-10 w-full items-center justify-between gap-2 text-sm font-medium text-primary"
+                      onClick={() => setExpanded(active ? undefined : card.id)}
+                    >
+                      Spending details{" "}
+                      <ChevronDown className={active ? "rotate-180" : ""} size={16} />
+                    </button>
+                    {active && (
+                      <Suspense fallback={<ReadState label="charts" error={false} />}>
+                        <CardInsights card={card} selection={reads.selection} />
+                      </Suspense>
+                    )}
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+        </>
       ) : (
         <div className="space-y-3">
           <ReadState label="cards" error={reads.isError} />

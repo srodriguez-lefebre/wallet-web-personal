@@ -649,9 +649,14 @@ test("a submitted duplicate persists as a separate record after a canonical relo
     await fixture.pool.query(
       "INSERT INTO exchange_rates(from_currency,to_currency,rate,date) VALUES('USD','UYU',42,'2026-01-01')",
     );
+    const debtId = randomUUID();
+    await fixture.pool.query(
+      "INSERT INTO debts(id,name,direction,currency,original_amount,pending_amount,counterparty_name,category_id,status,started_at) VALUES($1,'Duplicate test','payable','USD',100,0,'Synthetic party',$2,'paid','2020-05-01')",
+      [debtId, categoryId],
+    );
     await fixture.pool.query(
       "INSERT INTO records(id,type,amount,currency,account_id,account_amount,category_id,payment_type,payment_status,exchange_rate_to_primary,occurred_at,debt_id) VALUES($1,'expense',100,'USD',$2,3900,$3,'debit','cleared',39,'2020-06-01T12:00:00Z',$4)",
-      [sourceId, accountId, categoryId, randomUUID()],
+      [sourceId, accountId, categoryId, debtId],
     );
     dataset = await getWalletDataset(createDb());
     const original = structuredClone(dataset.records[0]!);

@@ -8,6 +8,7 @@ export interface CardDraft {
   limitCurrency: CurrencyCode;
   closingDay: string;
   dueDay: string;
+  billingTimeZone: NonNullable<CreditCard["billingTimeZone"]>;
   color: string;
   note: string;
 }
@@ -21,6 +22,7 @@ export function emptyDraft(): CardDraft {
     limitCurrency: "UYU",
     closingDay: "20",
     dueDay: "5",
+    billingTimeZone: "America/Montevideo",
     color: "#2563EB",
     note: "",
   };
@@ -35,6 +37,7 @@ export function draftFromCard(card: CreditCard): CardDraft {
     limitCurrency: card.limitCurrency,
     closingDay: String(card.closingDay),
     dueDay: String(card.dueDay),
+    billingTimeZone: card.billingTimeZone ?? "UTC",
     color: card.color,
     note: card.note ?? "",
   };

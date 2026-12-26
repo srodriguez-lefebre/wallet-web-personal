@@ -225,6 +225,7 @@ export const recordFiltersSchema = z
     searchMode: z.enum(["legacy", "wallet"]).optional(),
     note: z.string().trim().min(1).max(1000).optional(),
     categoryMode: z.enum(["exact", "descendants"]).optional(),
+    recordId: uuidSchema.optional(),
     installmentsOnly: z.literal("true").optional(),
     spendingBasis: z.enum(["statement", "purchase"]).optional(),
     timeZone: timeZoneSchema.optional(),

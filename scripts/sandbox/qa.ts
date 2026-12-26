@@ -135,6 +135,8 @@ await pg.query(
   [goal],
 );
 
+const { addQaPortfolio } = await import("./qa-portfolio.js");
+await addQaPortfolio(pg, bank, category);
 const { serveWalletApi } = await import("./http.js");
 let stopping = false;
 const server = createServer((req, res) => {
@@ -175,7 +177,7 @@ const vite = await createViteServer({
       transformIndexHtml: (html) =>
         html.replace(
           "<body>",
-          '<body><div style="padding:8px;background:#fef3c7;color:#713f12;text-align:center">Synthetic QA data · Changes disappear when this server stops</div>',
+          '<body><div data-qa-banner style="padding:8px;background:#fef3c7;color:#713f12;text-align:center">Synthetic QA data · Changes disappear when this server stops</div>',
         ),
     },
   ],

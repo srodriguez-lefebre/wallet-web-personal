@@ -1,3 +1,4 @@
+import { suggestedInstallments } from "@shared/mail-installments";
 import { currencySchema } from "@shared/schemas";
 import { formatMoney } from "@shared/money";
 import { paymentStatusLabels, paymentTypeLabels, recordTypeLabels } from "@shared/constants";
@@ -8,12 +9,9 @@ import { useId } from "react";
 import type { CurrencyCode, PaymentStatus, PaymentType, RecordType } from "@shared/types";
 import type { useRecordForm } from "./use-record-form";
 
-import {
-  Input,
-  DateTimeInput,
-  controlClassName as fieldClassName,
-  textareaClassName as noteFieldClassName,
-} from "@/components/ui/form/controls";
+import { localDateTimeInput } from "@/lib/date-input";
+import { ConfirmDialog } from "@/components/ui/form";
+import { Input, DateTimeInput, NativeSelect, Textarea } from "@/components/ui/form/controls";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -28,7 +26,7 @@ import { ImportHistory } from "@/components/wallet/record-import-history";
 import { finishAction } from "@/lib/async-event";
 import { dateTimeInputToIso } from "@/lib/date-input";
 import { defaultRecordAccountId as defaultAccountId } from "@/lib/record-draft";
-import { cn, limitDecimalPlaces } from "@/lib/utils";
+import { limitDecimalPlaces } from "@/lib/utils";
 
 function dateTimeLocalToIso(value: string) {
   return value ? dateTimeInputToIso(value) : new Date().toISOString();
@@ -36,12 +34,12 @@ function dateTimeLocalToIso(value: string) {
 function typeButtonClassName(item: RecordType, currentType: RecordType) {
   if (item === currentType) {
     if (item === "expense") {
-      return "rounded bg-red-500 px-2 py-2 text-sm font-medium text-white shadow-sm";
+      return "rounded bg-red-700 px-2 py-2 text-sm font-medium text-white shadow-sm";
     }
     if (item === "income") {
-      return "rounded bg-emerald-500 px-2 py-2 text-sm font-medium text-white shadow-sm";
+      return "rounded bg-emerald-700 px-2 py-2 text-sm font-medium text-white shadow-sm";
     }
-    return "rounded bg-sky-500 px-2 py-2 text-sm font-medium text-white shadow-sm";
+    return "rounded bg-sky-700 px-2 py-2 text-sm font-medium text-white shadow-sm";
   }
 
   if (item === "expense") {
@@ -108,12 +106,22 @@ export function RecordFormDialog({ model }: { model: ReturnType<typeof useRecord
     changeDestinationAccount,
   } = model;
   const paymentId = useId();
+  const financialLock = Boolean(editingLinkedRefund || model.financialLock);
   const installmentCard =
-    editingRecord?.linkedCardRecordKind === "purchase" &&
-    editingRecord.creditCardId === creditCardId &&
-    type === "expense" &&
-    paymentStatus !== "cancelled"
-      ? dataset.creditCards.find((card) => card.id === creditCardId && card.isActive)
+    type === "expense" && paymentStatus !== "cancelled" && !editingLinkedRefund
+      ? dataset.creditCards.find(
+          (card) =>
+            card.id === creditCardId && (card.isActive || editingRecord?.creditCardId === card.id),
+        )
+      : undefined;
+  const hint = suggestedInstallments(editingRecord?.importHistory);
+  const accountCurrency = dataset.accounts.find((item) => item.id === accountId)?.currency;
+  const usesLimit = Boolean(installmentCard && accountCurrency === installmentCard.limitCurrency);
+  const samePrimary = currency === dataset.settings.primaryCurrency;
+  const sameLimit = installmentCard?.limitCurrency === currency;
+  const originalTime =
+    editingRecord && localDateTimeInput(editingRecord.occurredAt) === occurredAtLocal
+      ? editingRecord.occurredAt
       : undefined;
   return (
     <Dialog
@@ -156,6 +164,23 @@ export function RecordFormDialog({ model }: { model: ReturnType<typeof useRecord
                 edit its category, counterparty, goals, tags and note here.
               </p>
             )}
+            {editingRecord?.billedInstallments?.map((item) => (
+              <p
+                key={item.number}
+                className="rounded-lg bg-primary/10 p-3 text-sm font-medium text-primary"
+              >
+                Installment {item.number}/{editingRecord.installmentCount} ·{" "}
+                {formatMoney(item.amount, editingRecord.currency)} in the selected period
+              </p>
+            ))}
+            {model.financialLock && (
+              <p className="rounded-lg bg-muted p-3 text-sm">
+                {editingRecord?.installmentCount
+                  ? "This purchase has a saved schedule. Open the calendar to view it or change unpaid installments."
+                  : "This purchase has a payment or refund. Its amount and date are locked."}{" "}
+                You can still edit the category and notes.
+              </p>
+            )}
             {moneyError && (
               <p role="alert" className="text-sm text-red-500">
                 {moneyError}
@@ -165,9 +190,10 @@ export function RecordFormDialog({ model }: { model: ReturnType<typeof useRecord
               {(["expense", "income", "transfer"] as RecordType[]).map((item) => (
                 <button
                   key={item}
-                  disabled={Boolean(editingLinkedRefund)}
+                  disabled={financialLock}
                   type="button"
                   onClick={() => {
+                    model.applyPlan();
                     setType(item);
                     setCategoryId("");
                     setPaymentType(item === "transfer" ? "transfer" : "debit");
@@ -186,10 +212,9 @@ export function RecordFormDialog({ model }: { model: ReturnType<typeof useRecord
               <label className="block space-y-2">
                 <span className="text-sm font-medium">Amount</span>
                 <Input
-                  disabled={Boolean(editingLinkedRefund)}
+                  disabled={financialLock}
                   value={amount}
                   onChange={changeAmount}
-                  className={fieldClassName}
                   type="number"
                   min="0"
                   step="0.01"
@@ -199,16 +224,15 @@ export function RecordFormDialog({ model }: { model: ReturnType<typeof useRecord
               <div className="space-y-2">
                 <label className="block space-y-2">
                   <span className="text-sm font-medium">Currency</span>
-                  <select
-                    disabled={Boolean(editingLinkedRefund)}
+                  <NativeSelect
+                    disabled={financialLock}
                     value={currency}
                     onChange={(event) => changeCurrency(event.target.value as CurrencyCode)}
-                    className={fieldClassName}
                   >
                     {currencySchema.options.map((value) => (
                       <option key={value}>{value}</option>
                     ))}
-                  </select>
+                  </NativeSelect>
                 </label>
                 <details className="rounded-md border bg-background p-2">
                   <summary className="cursor-pointer text-xs font-medium text-muted-foreground">
@@ -222,8 +246,8 @@ export function RecordFormDialog({ model }: { model: ReturnType<typeof useRecord
                       <label className="space-y-1 text-sm">
                         Exchange rate to {dataset.settings.primaryCurrency}
                         <Input
-                          disabled={Boolean(editingLinkedRefund)}
-                          value={primaryRate}
+                          disabled={financialLock || samePrimary}
+                          value={samePrimary ? "1" : primaryRate}
                           onChange={(event) => setPrimaryRate(event.target.value)}
                           placeholder={String(
                             findExchangeRate(
@@ -233,7 +257,6 @@ export function RecordFormDialog({ model }: { model: ReturnType<typeof useRecord
                               dateTimeLocalToIso(occurredAtLocal),
                             ) ?? "Enter exchange rate",
                           )}
-                          className={fieldClassName}
                           inputMode="decimal"
                         />
                       </label>
@@ -246,10 +269,19 @@ export function RecordFormDialog({ model }: { model: ReturnType<typeof useRecord
                           {dataset.accounts.find((item) => item.id === accountId)?.currency}
                           )
                           <Input
-                            disabled={Boolean(editingLinkedRefund)}
-                            value={accountAmount}
+                            disabled={financialLock || usesLimit}
+                            value={
+                              usesLimit
+                                ? String(
+                                    Number(
+                                      (
+                                        numericAmount * Number(exchangeRateToLimitCurrency || 0)
+                                      ).toFixed(2),
+                                    ),
+                                  )
+                                : accountAmount
+                            }
                             onChange={changeAccountAmount}
-                            className={fieldClassName}
                             inputMode="decimal"
                             placeholder="Calculated using the historical rate"
                           />
@@ -264,10 +296,9 @@ export function RecordFormDialog({ model }: { model: ReturnType<typeof useRecord
                         }
                         )
                         <Input
-                          disabled={Boolean(editingLinkedRefund)}
+                          disabled={financialLock}
                           value={destinationAmount}
                           onChange={changeDestinationAmount}
-                          className={fieldClassName}
                           inputMode="decimal"
                           placeholder="Calculated using the historical rate"
                         />
@@ -277,10 +308,9 @@ export function RecordFormDialog({ model }: { model: ReturnType<typeof useRecord
                       <label className="space-y-1 text-sm">
                         Exchange rate to card limit currency
                         <Input
-                          disabled={Boolean(editingLinkedRefund)}
-                          value={exchangeRateToLimitCurrency}
+                          disabled={financialLock || sameLimit}
+                          value={sameLimit ? "1" : exchangeRateToLimitCurrency}
                           onChange={(event) => setExchangeRateToLimitCurrency(event.target.value)}
-                          className={fieldClassName}
                           inputMode="decimal"
                         />
                       </label>
@@ -297,11 +327,10 @@ export function RecordFormDialog({ model }: { model: ReturnType<typeof useRecord
                     ? "Account (optional for card purchases)"
                     : "Account"}
                 </span>
-                <select
-                  disabled={Boolean(editingLinkedRefund)}
+                <NativeSelect
+                  disabled={financialLock}
                   value={accountId}
                   onChange={changeSourceAccount}
-                  className={fieldClassName}
                 >
                   {!(type === "expense" && creditCardId && editingRecord?.accountId) && (
                     <option value="">
@@ -315,16 +344,15 @@ export function RecordFormDialog({ model }: { model: ReturnType<typeof useRecord
                         {account.name}
                       </option>
                     ))}
-                </select>
+                </NativeSelect>
               </label>
               {type === "transfer" ? (
                 <label className="block space-y-2">
                   <span className="text-sm font-medium">Destination account</span>
-                  <select
-                    disabled={Boolean(editingLinkedRefund)}
+                  <NativeSelect
+                    disabled={financialLock}
                     value={destinationAccountId}
                     onChange={changeDestinationAccount}
-                    className={fieldClassName}
                   >
                     <option value="">Choose destination account</option>
                     {dataset.accounts
@@ -337,7 +365,7 @@ export function RecordFormDialog({ model }: { model: ReturnType<typeof useRecord
                           {account.name}
                         </option>
                       ))}
-                  </select>
+                  </NativeSelect>
                 </label>
               ) : (
                 <CategoryField
@@ -354,10 +382,9 @@ export function RecordFormDialog({ model }: { model: ReturnType<typeof useRecord
                 <label className="block space-y-2">
                   <span className="text-sm font-medium">Date and time</span>
                   <DateTimeInput
-                    disabled={Boolean(editingLinkedRefund)}
+                    disabled={financialLock}
                     value={occurredAtLocal}
                     onChange={(event) => setOccurredAtLocal(event.target.value)}
-                    className={fieldClassName}
                   />
                 </label>
               }
@@ -366,7 +393,6 @@ export function RecordFormDialog({ model }: { model: ReturnType<typeof useRecord
                 <Input
                   value={counterpartyName}
                   onChange={(event) => setCounterpartyName(event.target.value)}
-                  className={fieldClassName}
                   placeholder="Name"
                 />
               </label>
@@ -378,12 +404,13 @@ export function RecordFormDialog({ model }: { model: ReturnType<typeof useRecord
                   Payment type
                 </label>
                 <div className="flex gap-2">
-                  <select
+                  <NativeSelect
                     id={paymentId}
-                    disabled={Boolean(editingLinkedRefund)}
+                    disabled={financialLock}
                     value={creditCardId ? `card:${creditCardId}` : paymentType}
                     onChange={(event) => {
                       const value = event.target.value;
+                      model.applyPlan();
                       if (value.startsWith("card:")) {
                         const nextCardId = value.slice(5);
                         const card = dataset.creditCards.find((item) => item.id === nextCardId);
@@ -400,11 +427,7 @@ export function RecordFormDialog({ model }: { model: ReturnType<typeof useRecord
                       const account = dataset.accounts.find((item) => item.id === nextAccountId);
                       if (account) changeCurrency(account.currency);
                     }}
-                    className={
-                      installmentCard
-                        ? cn(fieldClassName, "min-w-0 flex-1 px-2 text-[13px]")
-                        : fieldClassName
-                    }
+                    className={installmentCard ? "min-w-0 flex-1 px-2 text-[13px]" : undefined}
                   >
                     <option value="cash">{paymentTypeLabels.cash}</option>
                     <option value="debit">{paymentTypeLabels.debit}</option>
@@ -412,7 +435,7 @@ export function RecordFormDialog({ model }: { model: ReturnType<typeof useRecord
                       .filter(
                         (card) =>
                           (type === "expense" && card.isActive) ||
-                          (editingLinkedRefund && card.id === creditCardId),
+                          (financialLock && card.id === creditCardId),
                       )
                       .map((card) => (
                         <option key={card.id} value={`card:${card.id}`}>
@@ -421,15 +444,64 @@ export function RecordFormDialog({ model }: { model: ReturnType<typeof useRecord
                       ))}
                     <option value="transfer">{paymentTypeLabels.transfer}</option>
                     <option value="other">{paymentTypeLabels.other}</option>
-                  </select>
-                  {installmentCard && editingRecord && (
+                  </NativeSelect>
+                  {installmentCard && (
                     <InstallmentButton
+                      iconOnly
                       card={installmentCard}
-                      walletId={editingRecord.id}
+                      walletId={
+                        editingRecord?.linkedCardRecordKind === "purchase" &&
+                        editingRecord.creditCardId === creditCardId
+                          ? editingRecord.id
+                          : undefined
+                      }
+                      count={editingRecord?.installmentCount}
+                      paid={editingRecord?.installmentsPaid}
+                      highlight={editingRecord?.billedInstallments?.map((part) => part.number)}
                       runAction={model.runAction}
+                      onSaved={model.savedPlanChanged}
+                      draft={
+                        financialLock
+                          ? undefined
+                          : {
+                              amount: numericAmount,
+                              currency,
+                              occurredAt:
+                                originalTime ??
+                                (occurredAtLocal ? dateTimeLocalToIso(occurredAtLocal) : ""),
+                              name: counterpartyName,
+                              initial: model.installments,
+                              hint,
+                              apply: model.applyPlan,
+                            }
+                      }
                     />
                   )}
                 </div>
+                {installmentCard && model.installments && (
+                  <div className="rounded-lg bg-primary/10 p-2.5 text-xs">
+                    <p role="status">
+                      {model.staleSchedule
+                        ? "The purchase changed. Review the schedule again before saving."
+                        : model.installments.count +
+                          " installments · " +
+                          formatMoney(numericAmount, currency) +
+                          " total. Save the record to apply."}
+                    </p>
+                    <button
+                      type="button"
+                      className="mt-1 py-1 font-medium text-primary underline"
+                      onClick={() => model.applyPlan()}
+                    >
+                      Remove schedule
+                    </button>
+                  </div>
+                )}
+                {installmentCard && hint && !model.installments && !financialLock && (
+                  <p className="text-xs text-muted-foreground">
+                    Bank notice suggests {hint} installments. Open the calendar to review.
+                  </p>
+                )}
               </div>
               {type !== "transfer" ? (
                 <div className="space-y-2">
@@ -518,7 +590,6 @@ export function RecordFormDialog({ model }: { model: ReturnType<typeof useRecord
                                 allocatedAmount: value ? Number(value) : undefined,
                               });
                             }}
-                            className={fieldClassName}
                             type="number"
                             min="0"
                             max={amount || undefined}
@@ -553,8 +624,13 @@ export function RecordFormDialog({ model }: { model: ReturnType<typeof useRecord
                       type="button"
                       aria-label={`Set status to ${paymentStatusLabels[item]}`}
                       aria-pressed={paymentStatus === item}
-                      disabled={Boolean(editingLinkedRefund)}
-                      onClick={() => setPaymentStatus(item)}
+                      disabled={
+                        Boolean(editingLinkedRefund) || (financialLock && item === "cancelled")
+                      }
+                      onClick={() => {
+                        if (item === "cancelled") model.applyPlan();
+                        setPaymentStatus(item);
+                      }}
                       className={
                         paymentStatus === item
                           ? "rounded-md bg-background px-2 py-2 text-sm font-medium shadow-sm"
@@ -570,11 +646,10 @@ export function RecordFormDialog({ model }: { model: ReturnType<typeof useRecord
 
             <label className="block space-y-2">
               <span className="text-sm font-medium">Notes</span>
-              <textarea
+              <Textarea
                 rows={4}
                 value={note}
                 onChange={(event) => setNote(event.target.value)}
-                className={noteFieldClassName}
                 placeholder="Optional description"
               />
             </label>
@@ -586,13 +661,13 @@ export function RecordFormDialog({ model }: { model: ReturnType<typeof useRecord
                   <Button
                     type="button"
                     variant="destructive"
-                    disabled={Boolean(editingLinkedRefund)}
+                    disabled={financialLock}
                     onClick={() => {
                       finishAction(handleDeleteEditingRecord());
                     }}
                   >
                     <Trash2 className="h-4 w-4" />
-                    Delete
+                    Archive
                   </Button>
                   <Button
                     type="button"
@@ -617,6 +692,7 @@ export function RecordFormDialog({ model }: { model: ReturnType<typeof useRecord
             </div>
           </fieldset>
         </form>
+        {model.confirmationProps.open && <ConfirmDialog {...model.confirmationProps} />}
       </DialogContent>
     </Dialog>
   );

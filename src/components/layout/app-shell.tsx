@@ -2,24 +2,31 @@ import { useMemo, useState, type PropsWithChildren } from "react";
 import {
   BarChart3,
   Banknote,
-  CircleDollarSign,
+  CalendarDays,
   CreditCard as CreditCardIcon,
   Download,
   Flag,
-  Home,
+  LayoutGrid,
   LineChart,
-  Menu,
+  Ellipsis,
   Plus,
   ReceiptText,
   Settings,
   WalletCards,
-  X,
 } from "lucide-react";
-import { NavLink, useNavigate } from "react-router-dom";
+import { NavLink, useNavigate, useLocation } from "react-router-dom";
 import { monthKey } from "@shared/dates";
 
 import { WalletQueryStatus } from "./wallet-query-status";
 
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import { DateInput, NativeSelect } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
 import { GlobalSearch } from "@/components/wallet/global-search";
 import { WalletNotifications } from "@/components/wallet/wallet-notifications";
@@ -27,10 +34,10 @@ import { useWallet } from "@/providers/wallet-provider";
 import { cn } from "@/lib/utils";
 
 const navItems = [
-  { label: "Dashboard", href: "/", icon: Home },
-  { label: "Accounts", href: "/accounts", icon: WalletCards },
-  { label: "Cards", href: "/cards", icon: CreditCardIcon },
+  { label: "Overview", href: "/", icon: LayoutGrid },
   { label: "Records", href: "/records", icon: ReceiptText },
+  { label: "Cards", href: "/cards", icon: CreditCardIcon },
+  { label: "Accounts", href: "/accounts", icon: WalletCards },
   { label: "Analytics", href: "/analytics", icon: BarChart3 },
   { label: "Goals", href: "/goals", icon: Flag },
   { label: "Debts", href: "/debts", icon: Banknote },
@@ -41,6 +48,7 @@ const navItems = [
 
 export function AppShell({ children }: PropsWithChildren) {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const {
     dataset,
     availableMonths,
@@ -54,8 +62,11 @@ export function AppShell({ children }: PropsWithChildren) {
   } = useWallet();
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
   const monthOptions = useMemo(
-    () => (availableMonths.length ? availableMonths.slice(0, 12) : [monthKey(new Date())]),
-    [availableMonths],
+    () =>
+      Array.from(new Set([selectedMonth, ...availableMonths, monthKey(new Date())]))
+        .sort()
+        .reverse(),
+    [availableMonths, selectedMonth],
   );
   const periodSelectValue =
     selectedPeriodMode === "custom"
@@ -66,7 +77,7 @@ export function AppShell({ children }: PropsWithChildren) {
 
   function formatMonthLabel(month: string) {
     return new Intl.DateTimeFormat("en-US", {
-      month: "long",
+      month: "short",
       year: "numeric",
       timeZone: "UTC",
     }).format(new Date(`${month}-01T00:00:00.000Z`));
@@ -92,150 +103,179 @@ export function AppShell({ children }: PropsWithChildren) {
     setSelectedMonth(value);
   }
 
-  const navigation = (
-    <nav className="space-y-1 p-3">
-      {navItems.map((item) => (
-        <NavLink
-          key={item.href}
-          to={item.href}
-          end={item.href === "/"}
-          onClick={() => setIsMobileNavOpen(false)}
-          className={({ isActive }) =>
-            cn(
-              "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground",
-              isActive && "bg-secondary text-foreground",
-            )
-          }
-        >
-          <item.icon className="h-4 w-4" />
-          {item.label}
-        </NavLink>
-      ))}
-    </nav>
-  );
-
+  function links(from: number, to?: number) {
+    return navItems.slice(from, to).map(({ href, label, icon: Icon }) => (
+      <NavLink
+        key={href}
+        to={href}
+        end={href === "/"}
+        onClick={() => setIsMobileNavOpen(false)}
+        className={({ isActive }) =>
+          cn(
+            "flex min-h-11 min-w-0 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground",
+            isActive && "bg-primary/[0.09] font-semibold text-primary",
+          )
+        }
+      >
+        <Icon size={18} aria-hidden />
+        {label}
+      </NavLink>
+    ));
+  }
+  const groups = [
+    { title: "Everyday", from: 0, to: 4 },
+    { title: "Planning", from: 4, to: 8 },
+  ];
+  const moreActive = !navItems
+    .slice(0, 3)
+    .some(
+      (item) =>
+        pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href + "/")),
+    );
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r bg-card lg:block">
-        <div className="flex h-16 items-center gap-3 border-b px-5">
-          <div className="grid h-9 w-9 place-items-center rounded-lg bg-primary text-primary-foreground">
-            <WalletCards className="h-5 w-5" />
-          </div>
-          <div>
-            <p className="text-sm font-semibold">Personal Wallet</p>
-            <p className="text-xs text-muted-foreground">Finance control</p>
-          </div>
+    <div className="min-h-dvh bg-background text-foreground">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-card focus:p-3"
+      >
+        Skip to content
+      </a>
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[13.75rem] overflow-y-auto border-r bg-card px-3 py-6 lg:flex lg:flex-col">
+        <div className="mb-8 flex items-center gap-2.5 px-3">
+          <span className="grid size-9 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm">
+            <WalletCards size={20} />
+          </span>
+          <span className="text-xl font-bold tracking-tight">Wallet</span>
         </div>
-
-        {navigation}
-      </aside>
-      {isMobileNavOpen ? (
-        <div className="fixed inset-0 z-40 lg:hidden">
-          <button
-            type="button"
-            className="absolute inset-0 bg-background/80 backdrop-blur-sm"
-            aria-label="Close navigation"
-            onClick={() => setIsMobileNavOpen(false)}
-          />
-          <aside className="relative h-full w-72 border-r bg-card shadow-xl">
-            <div className="flex h-16 items-center justify-between border-b px-5">
-              <div className="flex items-center gap-3">
-                <div className="grid h-9 w-9 place-items-center rounded-lg bg-primary text-primary-foreground">
-                  <WalletCards className="h-5 w-5" />
-                </div>
-                <div>
-                  <p className="text-sm font-semibold">Personal Wallet</p>
-                  <p className="text-xs text-muted-foreground">Finance control</p>
-                </div>
-              </div>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="Close navigation"
-                onClick={() => setIsMobileNavOpen(false)}
-              >
-                <X className="h-5 w-5" />
-              </Button>
+        <nav aria-label="Main" className="flex flex-1 flex-col gap-6">
+          {groups.map((group) => (
+            <div key={group.title}>
+              <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
+                {group.title}
+              </p>
+              {links(group.from, group.to)}
             </div>
-            {navigation}
-          </aside>
-        </div>
-      ) : null}
-
-      <div className="lg:pl-64">
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b bg-background/90 px-4 backdrop-blur lg:px-6">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="lg:hidden"
-            aria-label="Open navigation"
-            onClick={() => setIsMobileNavOpen(true)}
-          >
-            <Menu className="h-5 w-5" />
-          </Button>
-
-          <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto">
-            <select
-              value={periodSelectValue}
-              onChange={(event) => handlePeriodChange(event.target.value)}
-              className="h-10 rounded-md border bg-card px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
-              aria-label="Period"
-            >
-              {monthOptions.map((month) => (
-                <option key={month} value={month}>
-                  {formatMonthLabel(month)}
-                </option>
-              ))}
-              <option value="all">All history</option>
-              <option value="custom">Custom range</option>
-            </select>
-            {selectedPeriodMode === "custom" ? (
-              <div className="flex items-center gap-2">
-                <input
-                  type="date"
-                  value={customDateRange.from}
-                  onChange={(event) =>
-                    setCustomDateRange({
-                      ...customDateRange,
-                      from: event.target.value,
-                    })
-                  }
-                  className="h-10 rounded-md border bg-card px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+          ))}
+          <div className="mt-auto border-t pt-3">{links(8)}</div>
+        </nav>
+      </aside>
+      <div className="min-w-0 lg:pl-[13.75rem]">
+        <div className="mx-auto max-w-[1500px] px-4 lg:px-7 xl:px-10">
+          <header className="relative z-20 flex min-w-0 flex-wrap items-center gap-2 py-3 lg:py-5">
+            <div className="relative mr-auto min-w-0 flex-1 sm:max-w-[10.5rem]">
+              <CalendarDays
+                size={16}
+                aria-hidden
+                className="pointer-events-none absolute left-3 top-3 text-muted-foreground"
+              />
+              <NativeSelect
+                value={periodSelectValue}
+                onChange={(event) => handlePeriodChange(event.target.value)}
+                aria-label="Period"
+                className="rounded-xl bg-card pl-9 text-sm font-medium shadow-sm"
+              >
+                {monthOptions.map((month) => (
+                  <option key={month} value={month}>
+                    {formatMonthLabel(month)}
+                  </option>
+                ))}
+                <option value="all">All history</option>
+                <option value="custom">Custom range</option>
+              </NativeSelect>
+            </div>
+            {selectedPeriodMode === "custom" && (
+              <div className="order-last grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 lg:order-none lg:mr-auto lg:max-w-[22rem]">
+                <DateInput
                   aria-label="Start date"
+                  className="min-w-0 bg-card px-2"
+                  value={customDateRange.from}
+                  max={customDateRange.to}
+                  onChange={(e) => {
+                    if (e.target.value && e.target.value <= customDateRange.to)
+                      setCustomDateRange({ ...customDateRange, from: e.target.value });
+                  }}
                 />
                 <span className="text-xs text-muted-foreground">to</span>
-                <input
-                  type="date"
-                  value={customDateRange.to}
-                  onChange={(event) =>
-                    setCustomDateRange({
-                      ...customDateRange,
-                      to: event.target.value,
-                    })
-                  }
-                  className="h-10 rounded-md border bg-card px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+                <DateInput
                   aria-label="End date"
+                  className="min-w-0 bg-card px-2"
+                  value={customDateRange.to}
+                  min={customDateRange.from}
+                  onChange={(e) => {
+                    if (e.target.value && e.target.value >= customDateRange.from)
+                      setCustomDateRange({ ...customDateRange, to: e.target.value });
+                  }}
                 />
               </div>
-            ) : null}
-            <span className="hidden items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm text-muted-foreground sm:inline-flex">
-              <CircleDollarSign className="h-4 w-4" />
+            )}
+            <span className="mr-2 hidden text-xs font-semibold text-muted-foreground sm:inline">
               {dataset.settings.primaryCurrency}
             </span>
-          </div>
-
-          <GlobalSearch />
-          <Button size="icon" onClick={openNewRecord} aria-label="New record">
-            <Plus className="h-4 w-4" />
-          </Button>
-          <WalletNotifications />
-        </header>
-
-        <main className="px-4 py-5 lg:px-6">
-          <WalletQueryStatus />
-          {children}
-        </main>
+            <GlobalSearch />
+            <WalletNotifications />
+            <Button
+              size="icon"
+              onClick={openNewRecord}
+              aria-label="New record"
+              className="rounded-xl shadow-sm lg:w-auto lg:px-4"
+            >
+              <Plus size={18} />
+              <span className="hidden lg:inline">New record</span>
+            </Button>
+          </header>
+          <main id="main" className="min-w-0 pb-28 pt-2 lg:pb-12">
+            <WalletQueryStatus />
+            {children}
+          </main>
+        </div>
       </div>
+      <nav
+        aria-label="Mobile"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 gap-1 border-t bg-card/95 p-2 pb-[max(.5rem,env(safe-area-inset-bottom))] backdrop-blur lg:hidden"
+      >
+        {navItems.slice(0, 3).map(({ label, href, icon: Icon }) => (
+          <NavLink
+            key={href}
+            to={href}
+            end={href === "/"}
+            className={({ isActive }) =>
+              cn(
+                "grid min-h-[52px] place-content-center justify-items-center gap-1 rounded-xl py-1 text-xs font-medium text-muted-foreground",
+                isActive && "bg-primary/[0.09] font-semibold text-primary",
+              )
+            }
+          >
+            <Icon size={20} aria-hidden />
+            {label}
+          </NavLink>
+        ))}
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-expanded={isMobileNavOpen}
+          className={cn(
+            "grid place-content-center justify-items-center gap-1 rounded-xl text-xs font-medium text-muted-foreground",
+            moreActive && "bg-primary/[0.09] font-semibold text-primary",
+          )}
+          onClick={() => setIsMobileNavOpen(true)}
+        >
+          <Ellipsis size={20} />
+          More
+        </button>
+      </nav>
+      {isMobileNavOpen && (
+        <Dialog open onOpenChange={setIsMobileNavOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>More</DialogTitle>
+              <DialogDescription>Accounts, planning and wallet settings</DialogDescription>
+            </DialogHeader>
+            <nav aria-label="Other pages" className="grid gap-1 sm:grid-cols-2">
+              {links(3)}
+            </nav>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }

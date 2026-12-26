@@ -5,6 +5,7 @@ import { mapCreditCard } from "../mappers.js";
 import { creditCards } from "../schema.js";
 import { cardPositions } from "./positions.js";
 
+import type { NextCardInstallment } from "../../../shared/card-read-contract.js";
 import type {
   CreditCard,
   CreditCardCurrencyAmount,
@@ -23,6 +24,7 @@ type Row = {
   outstanding: CreditCardCurrencyAmount[];
   due: CreditCardCurrencyAmount[];
   current_cycle: CreditCardCurrencyAmount[];
+  plans: NextCardInstallment[];
 };
 
 // A bounded card catalog and one set of aggregates. No per-card request or ledger.
@@ -30,7 +32,7 @@ export async function getCreditCardSummaries(
   db: Db,
   asOf = new Date(),
   id?: string,
-): Promise<CreditCardSummary[]> {
+): Promise<Array<CreditCardSummary & { upcomingPlans?: NextCardInstallment[] }>> {
   const cards = (
     await db
       .select()
@@ -94,8 +96,20 @@ export async function getCreditCardSummaries(
    SELECT credit_card_id,sum(amount_in_limit_currency) AS total,sum(applied) AS applied FROM applied_payments GROUP BY credit_card_id
  ), assigned AS (
    SELECT credit_card_id,sum(paid) AS used FROM card_positions GROUP BY credit_card_id
+ ), plans AS (
+   SELECT credit_card_id,(installment->>'root')::uuid AS root,sum(remaining) AS remaining,
+     count(*) FILTER(WHERE remaining_limit=0 AND statement_id IS NOT NULL) AS paid,
+     min((installment->>'number')::int) FILTER(WHERE remaining_limit>0) AS upcoming
+   FROM card_positions WHERE installment IS NOT NULL GROUP BY credit_card_id,root HAVING sum(remaining_limit)>0
+ ), next_parts AS (
+   SELECT pl.credit_card_id,(p.installment->>'due')::timestamptz AS due,
+     jsonb_build_object('id',r.id,'walletId',r.wallet_record_id,'name',coalesce(r.counterparty_name,'Card purchase'),
+      'count',(p.installment->>'count')::int,'paid',pl.paid,'number',pl.upcoming,'currency',p.currency,'total',(p.installment->>'total')::numeric,
+      'remaining',pl.remaining,'nextAmount',p.remaining,'due',to_char((p.installment->>'due')::timestamptz AT TIME ZONE coalesce(p.installment->>'billingTimeZone','UTC'),'YYYY-MM-DD'),'statementId',p.statement_id) AS item
+   FROM plans pl JOIN credit_card_records r ON r.id=pl.root JOIN card_positions p ON p.installment->>'root'=pl.root::text AND (p.installment->>'number')::int=pl.upcoming
  )
- SELECT c.card AS id,greatest(0,coalesce(spend.total,0)-coalesce(paid.total,0)) AS used,
+ SELECT c.card AS id,coalesce((SELECT jsonb_agg(v.item ORDER BY v.due,v.item->>'id') FROM
+      (SELECT n.* FROM next_parts n WHERE n.credit_card_id=c.card ORDER BY n.due,n.item->>'id' LIMIT 3) v),'[]'::jsonb) AS plans,greatest(0,coalesce(spend.total,0)-coalesce(paid.total,0)) AS used,
    coalesce(paid.total-paid.applied,0) AS unassigned,greatest(0,coalesce(paid.applied,0)-coalesce(assigned.used,0)) AS credit,
    o.due_at AS oldest,o.zone,coalesce(pool.amount,0)>0 AS partial,
    coalesce(outstanding.items,'[]'::jsonb) AS outstanding,coalesce(due.items,'[]'::jsonb) AS due,coalesce(cycle.items,'[]'::jsonb) AS current_cycle
@@ -108,7 +122,7 @@ export async function getCreditCardSummaries(
   const byId = new Map(result.rows.map((row) => [row.id, row]));
   return cards.map((card) => {
     const row = byId.get(card.id)!;
-    return presentCardSummary(card, asOf, {
+    const summary = presentCardSummary(card, asOf, {
       usedLimit: Number(row.used),
       partial: row.partial,
       unassignedCredit: Number(row.unassigned),
@@ -119,6 +133,7 @@ export async function getCreditCardSummaries(
       oldestDue: row.oldest ? new Date(row.oldest) : undefined,
       dueZone: row.zone ?? undefined,
     });
+    return id || !row.plans.length ? summary : { ...summary, upcomingPlans: row.plans };
   });
 }
 

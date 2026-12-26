@@ -149,7 +149,8 @@ function InvestmentDetail({ investmentId }: { investmentId: string | undefined }
             </CardHeader>
             <CardContent>
               <Progress
-                value={Math.min(100, performanceValue)}
+                label="Investment performance"
+                value={performanceValue}
                 indicatorClassName={gain >= 0 ? "bg-emerald-500" : "bg-red-500"}
               />
               <div className="mt-4 grid gap-3 sm:grid-cols-3">

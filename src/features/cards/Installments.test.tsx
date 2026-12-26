@@ -36,16 +36,50 @@ const row = cardRecordResponseSchema.parse({
   occurredAt: "2026-12-25T13:00:00.000Z",
 });
 vi.mock("@/hooks/wallet-entities", () => ({
-  useCard: () => ({
-    ledger: {
-      data: { creditCardRecords: [row], creditCardPayments: [], creditCardPaymentAllocations: [] },
-    },
+  useCardSchedule: () => ({
+    data: { parts: [{ movement: row, paid: 0, remaining: 1200 }], lockedReason: null },
   }),
 }));
 vi.mock("@/providers/wallet-query-provider", () => ({
   useWalletData: () => ({ mutations: { "cardRecords.installments": save } }),
 }));
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  save.mockClear();
+});
+test("an edited credit amount is previewed and returned to its form with no independent write", async () => {
+  const submitRecord = vi.fn(),
+    apply = vi.fn();
+  render(
+    <form onSubmit={submitRecord}>
+      <InstallmentButton
+        card={card}
+        walletId={id}
+        runAction={createActionToastRunner(vi.fn())}
+        draft={{
+          name: "Sample purchase",
+          amount: 150,
+          currency: "USD",
+          occurredAt: row.occurredAt,
+          hint: 3,
+          apply,
+        }}
+      />
+    </form>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Installments" }));
+  expect(screen.getByText(/Bank notice suggests 3/)).toBeTruthy();
+  expect(screen.getByText(/150/)).toBeTruthy();
+  expect(screen.getAllByText(/50/).length).toBeGreaterThanOrEqual(3);
+  fireEvent.click(screen.getByRole("button", { name: "Use schedule" }));
+  expect(submitRecord).not.toHaveBeenCalled();
+  expect(save).not.toHaveBeenCalled();
+  expect(apply).toHaveBeenCalledExactlyOnceWith({
+    count: 3,
+    deferred: false,
+    expectedClose: "2026-12-31T23:59:59.999Z",
+  });
+});
 test("preview a deferred purchase from Records and submit once", async () => {
   const submitRecord = vi.fn();
   render(
@@ -64,6 +98,6 @@ test("preview a deferred purchase from Records and submit once", async () => {
   expect(submitRecord).not.toHaveBeenCalled();
   expect(save).toHaveBeenCalledExactlyOnceWith({
     params: { id, recordId: id },
-    body: { count: 12, total: 1200, deferred: true },
+    body: { count: 12, total: 1200, deferred: true, expectedClose: "2027-01-31T23:59:59.999Z" },
   });
 });

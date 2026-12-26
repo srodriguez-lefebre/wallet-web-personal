@@ -71,7 +71,7 @@ export function RecordList({
   );
   return (
     <Card className="min-w-0">
-      <CardHeader>
+      <CardHeader className="px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <CardTitle>
             {filteredRecords.length} {filteredRecords.length === 1 ? "record" : "records"}
@@ -126,7 +126,7 @@ export function RecordList({
           </div>
         )}
       </CardHeader>
-      <CardContent className="space-y-5">
+      <CardContent className="min-w-0 space-y-5 px-4 pt-2">
         {!filteredRecords.length && (
           <div className="space-y-2 py-4 text-sm text-muted-foreground" role="status">
             <p>

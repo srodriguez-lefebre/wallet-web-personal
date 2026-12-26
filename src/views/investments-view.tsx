@@ -780,7 +780,8 @@ export function InvestmentsView() {
                         </p>
                       </div>
                       <Progress
-                        value={Math.min(100, percentage)}
+                        label={investment.name + " performance"}
+                        value={percentage}
                         className="mt-3"
                         indicatorClassName={gain >= 0 ? "bg-emerald-500" : "bg-red-500"}
                       />
@@ -898,7 +899,7 @@ export function InvestmentsView() {
                       {plan.installmentsPaid}/{plan.installmentsTotal}
                     </p>
                   </div>
-                  <Progress value={percentage} className="mt-3" />
+                  <Progress label={plan.name + " paid"} value={percentage} className="mt-3" />
                   <div className="mt-2 flex items-center justify-between gap-2">
                     <p className="text-xs text-muted-foreground">
                       Total {formatMoney(plan.totalAmount, plan.currency)}

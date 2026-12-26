@@ -212,31 +212,37 @@ test("Cards shares summary reads, retains archived cards and refreshes only affe
       return response({ ...boot, reference: cardReference() });
     }),
     http.get("http://test.local/api/wallet/reference", () => response(cardReference())),
-    http.get(`http://test.local/api/cards/${cardId}/summary`, ({ request }) => {
+    http.get("http://test.local/api/cards/summaries", ({ request }) => {
       summarySignals.push(request.signal);
-      return response({
-        card: card(),
-        usedLimit: 100,
-        availableLimit: limit - 100,
-        utilizationPercent: (100 / limit) * 100,
-        currentCycleStart: "2026-11-01",
-        currentCycleEnd: "2026-11-30",
-        lastClosingDate: "2026-10-31",
-        dueDate: "2026-12-05",
-        currentCycle: [],
-        outstanding: [{ currency: "UYU", amount: 100 }],
-        statementDue: [],
-        status: "ok",
-      });
+      return response([
+        {
+          card: card(),
+          usedLimit: 100,
+          availableLimit: limit - 100,
+          utilizationPercent: (100 / limit) * 100,
+          currentCycleStart: "2026-11-01",
+          currentCycleEnd: "2026-11-30",
+          lastClosingDate: "2026-10-31",
+          dueDate: "2026-12-05",
+          currentCycle: [],
+          outstanding: [{ currency: "UYU", amount: 100 }],
+          statementDue: [],
+          overLimit: false,
+          statementCredit: 0,
+          unassignedCredit: 0,
+          status: "ok",
+        },
+      ]);
     }),
     http.get(`http://test.local/api/cards/${cardId}/category-usage`, () => response([])),
-    http.get(`http://test.local/api/cards/${cardId}/ledger`, ({ request }) => {
+    http.get(`http://test.local/api/cards/${cardId}/activity`, ({ request }) => {
       ledgerSignals.push(request.signal);
       return response({
-        creditCardRecords: [],
-        creditCardStatements: [],
-        creditCardPayments: [],
-        creditCardPaymentAllocations: [],
+        movements: [],
+        statements: [],
+        payments: [],
+        forecast: [],
+        next: null,
       });
     }),
     http.get("http://test.local/api/cards/agenda", () => response([])),
@@ -258,7 +264,7 @@ test("Cards shares summary reads, retains archived cards and refreshes only affe
       <>
         <p>
           {reference.data?.settings.theme}:{cards.entries[0]?.summary.usedLimit}:
-          {detail.summary.data?.availableLimit}:{detail.ledger.data?.creditCardRecords.length}:
+          {detail.summary.data?.availableLimit}:{detail.activity.data?.pages[0]?.movements.length}:
           {String(detail.card?.isActive)}
         </p>
         <button onClick={() => void mutations["settings.patch"]({ body: { theme: "dark" } })}>

@@ -49,7 +49,7 @@ const config = {
         sm: "calc(var(--radius) - 4px)",
       },
       boxShadow: {
-        soft: "0 10px 35px -24px rgb(15 23 42 / 0.45)",
+        soft: "0 2px 5px rgb(15 35 73 / 0.025)",
       },
     },
   },

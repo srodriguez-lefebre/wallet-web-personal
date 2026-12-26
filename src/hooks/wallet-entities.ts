@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 
 import type { WalletReference } from "@shared/reference-contract";
@@ -19,8 +19,9 @@ import {
   balanceTrendQueryOptions,
   cardAgendaQueryOptions,
   cardCategoryUsageQueryOptions,
-  cardLedgerQueryOptions,
-  cardSummaryQueryOptions,
+  cardActivityQueryOptions,
+  cardSummariesQueryOptions,
+  cardScheduleQueryOptions,
   goalProgressQueryOptions,
   recordsQueryOptions,
   referenceQueryOptions,
@@ -119,62 +120,71 @@ export function useCardAgenda() {
   const { client } = useWalletData();
   return useQuery(cardAgendaQueryOptions(client));
 }
+export function useCardSchedule(
+  id: string,
+  query: NonNullable<ClientInput<"cards.schedule">["query"]>,
+) {
+  const { client } = useWalletData();
+  return useQuery(cardScheduleQueryOptions(client, id, query));
+}
 export function useCard(id: string) {
   const { client } = useWalletData();
   const reference = useReferenceQuery(selectCards);
   const card = reference.data?.find((value) => value.id === id);
-  const summary = useQuery({ ...cardSummaryQueryOptions(client, id), enabled: Boolean(card) });
-  const ledger = useQuery({ ...cardLedgerQueryOptions(client, id), enabled: Boolean(card) });
+  const summary = useQuery({
+    ...cardSummariesQueryOptions(client),
+    enabled: Boolean(card),
+    select: (values) => values.find((value) => value.card.id === id),
+  });
+  const activity = useInfiniteQuery({
+    ...cardActivityQueryOptions(client, id),
+    enabled: Boolean(card),
+  });
   const movements = useEntityMutations("cardRecords");
   const payments = useEntityMutations("cardPayments");
   const statements = useEntityMutations("cardStatements");
   return {
     card,
     summary,
-    ledger,
+    activity,
     movements,
     payments,
     statements,
-    isPending: reference.isPending || Boolean(card && (summary.isPending || ledger.isPending)),
-    isError: reference.isError || summary.isError || ledger.isError,
+    isPending: reference.isPending || Boolean(card && (summary.isPending || activity.isPending)),
+    isError: reference.isError || summary.isError || activity.isError,
   };
 }
-export function useCards(selection?: ReportRequest, enabled = true) {
+export function useCards(enabled = true) {
   const { client } = useWalletData();
   const reference = useReferenceQuery(selectCards);
-  const cards = reference.data ?? [];
-  const summaries = useQueries({
-    queries: cards.map((card) => ({ ...cardSummaryQueryOptions(client, card.id), enabled })),
-  });
-  const categories = useQueries({
-    queries: cards.map((card) => ({ ...cardCategoryUsageQueryOptions(client, card.id), enabled })),
-  });
-  const trends = useQueries({
-    queries: selection
-      ? cards.map((card) => ({
-          ...reportDetailsQueryOptions(client, { ...selection, creditCardId: card.id }),
-          enabled,
-        }))
-      : [],
-  });
+  const summaries = useQuery({ ...cardSummariesQueryOptions(client), enabled });
   const agenda = useQuery({ ...cardAgendaQueryOptions(client), enabled });
   const mutations = useEntityMutations("cards");
-  const entries = cards.flatMap((_card, index) => {
-    const summary = summaries[index]?.data;
-    const categoryUsage = categories[index]?.data;
-    const trend = trends[index]?.data;
-    if (!summary || !categoryUsage || (selection && !trend)) return [];
-    return [{ summary, categoryUsage, expenseTrend: trend?.expenseTrend ?? [] }];
-  });
-  const queries = [...summaries, ...categories, ...trends, agenda];
+  const entries = summaries.data?.map((summary) => ({ summary })) ?? [];
   return {
-    cards,
+    cards: reference.data ?? [],
     entries,
     agenda,
     mutations,
-    isPending: !enabled || reference.isPending || queries.some((query) => query.isPending),
-    isError: reference.isError || queries.some((query) => query.isError),
+    isPending: !enabled || reference.isPending || agenda.isPending || summaries.isPending,
+    isError: reference.isError || summaries.isError || agenda.isError,
   };
+}
+export function useCardInsights(id: string, selection: ReportRequest) {
+  const { client } = useWalletData();
+  const categories = useQuery(cardCategoryUsageQueryOptions(client, id));
+  const report = useQuery(reportDetailsQueryOptions(client, { ...selection, creditCardId: id }));
+  return {
+    categoryUsage: categories.data ?? [],
+    expenseTrend: report.data?.expenseTrend ?? [],
+    isPending: categories.isPending || report.isPending,
+    isError: categories.isError || report.isError,
+  };
+}
+export function useOverviewSummary(selection: Omit<ReportRequest, "creditCardId">) {
+  const { client } = useWalletData();
+  const { from, to, spendingBasis, timeZone } = selection;
+  return useQuery(analyticsQueryOptions(client, { from, to, spendingBasis, timeZone }));
 }
 export function useAnalytics(selection: Omit<ReportRequest, "creditCardId">, now: Date) {
   const { client } = useWalletData();

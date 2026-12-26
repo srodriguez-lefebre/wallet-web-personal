@@ -117,7 +117,18 @@ export async function getCardActivity(db: Db, id: string, offset = 0, now = new 
        SELECT to_char((installment->>'due')::timestamptz AT TIME ZONE coalesce(installment->>'billingTimeZone','UTC'),'YYYY-MM') AS month,
          currency,sum(remaining) AS amount FROM card_positions WHERE installment IS NOT NULL AND remaining_limit>0
        GROUP BY month,currency ORDER BY month,currency
-     ) SELECT (SELECT jsonb_object_agg(statement_id::text,to_jsonb(s)) FROM by_statement s) AS balances,
+     ), visible AS (
+       SELECT * FROM credit_card_records WHERE deleted_at IS NULL AND credit_card_id=${id}::uuid AND (installment IS NULL OR installment->>'number'='1')
+       ORDER BY occurred_at DESC,id DESC LIMIT ${pageSize} OFFSET ${offset}
+     ), states AS (
+       SELECT v.id,CASE WHEN v.installment IS NOT NULL THEN
+         (SELECT count(*) FROM card_positions x WHERE x.installment->>'root'=v.id::text AND x.statement_id IS NOT NULL AND x.remaining_limit=0) END AS settled,
+         greatest(0,v.amount-coalesce((SELECT sum(r.amount) FROM credit_card_records r WHERE r.original_record_id=v.id AND r.deleted_at IS NULL),0)) AS refundable,
+         (EXISTS(SELECT 1 FROM credit_card_payments pay WHERE pay.statement_id=v.statement_id AND pay.deleted_at IS NULL)
+          OR EXISTS(SELECT 1 FROM credit_card_records r WHERE r.original_record_id=v.id AND r.deleted_at IS NULL)) AS locked
+       FROM visible v
+     ) SELECT (SELECT jsonb_object_agg(id::text,to_jsonb(s)) FROM states s) AS states,
+        (SELECT jsonb_object_agg(statement_id::text,to_jsonb(s)) FROM by_statement s) AS balances,
         (SELECT jsonb_agg(to_jsonb(f) ORDER BY month,currency) FROM forecast f) AS forecast`),
   });
   const result = rows.totals.rows[0]!;
@@ -125,8 +136,17 @@ export async function getCardActivity(db: Db, id: string, offset = 0, now = new 
     string,
     { total: number; paid: number; upcoming: number; breakdown: unknown; installments: unknown }
   >;
+  const states = (result.states ?? {}) as Record<
+    string,
+    { settled: number | null; refundable: number; locked: boolean }
+  >;
   return cardActivitySchema.parse({
-    movements: rows.items.slice(0, pageSize).map(mapCreditCardRecord),
+    movements: rows.items.slice(0, pageSize).map((row) => ({
+      ...mapCreditCardRecord(row),
+      settledParts: states[row.id]?.settled ?? undefined,
+      refundable: states[row.id]?.refundable,
+      locked: states[row.id]?.locked,
+    })),
     payments: rows.payments.slice(0, pageSize).map(mapCreditCardPayment),
     next: Math.max(rows.items.length, rows.payments.length) > pageSize ? offset + pageSize : null,
     statements: rows.statements.map((s) => {

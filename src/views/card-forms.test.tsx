@@ -150,6 +150,8 @@ test("card action buttons have no interactive ancestor and keep native keyboard 
   expect(screen.getByRole("dialog")).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   fireEvent.click(archive);
+  expect(actions.deleteCreditCard).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Archive card" }));
   await waitFor(() =>
     expect(actions.deleteCreditCard).toHaveBeenCalledExactlyOnceWith("synthetic-card"),
   );
