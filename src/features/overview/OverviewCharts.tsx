@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   CartesianGrid,
   Cell,
@@ -13,6 +14,10 @@ import {
 } from "recharts";
 import { formatMoney } from "@shared/money";
 
+import { balancePeriods } from "./balance-periods";
+import { BalanceTooltip } from "./BalanceTooltip";
+
+import type { BalancePeriod } from "./balance-periods";
 import type { RecordFilters, CurrencyCode } from "@shared/types";
 import type { useAccountBalanceTrend } from "@/hooks/wallet-entities";
 import type { categoryBreakdown } from "@/lib/wallet-read-model";
@@ -24,16 +29,11 @@ type Props = {
   balanceCurrency?: CurrencyCode;
   primaryCurrency: CurrencyCode;
   categories: ReturnType<typeof categoryBreakdown>;
+  period: BalancePeriod;
   balanceTrend: ReturnType<typeof useAccountBalanceTrend>["data"];
   trendError: boolean;
   goToRecords: (value: RecordFilters) => void;
 };
-
-const periods = [
-  { key: "current", name: "Current period", color: "hsl(var(--primary))" },
-  { key: "previous", name: "Previous period", color: "var(--previous)" },
-  { key: "previousPrevious", name: "Two periods ago", color: "var(--earlier)" },
-] as const;
 
 const tooltipStyle = {
   backgroundColor: "hsl(var(--card))",
@@ -49,10 +49,13 @@ export default function OverviewCharts({
   balanceCurrency,
   primaryCurrency,
   balanceTrend,
+  period,
   trendError,
   categories,
   goToRecords,
 }: Props) {
+  const [compact, setCompact] = useState(false);
+  const [touchActive, setTouchActive] = useState(false);
   const balanceMoney = (value: unknown) =>
     formatMoney(Number(value), balanceCurrency ?? primaryCurrency);
   function openExpenses(categoryId: string) {
@@ -74,9 +77,25 @@ export default function OverviewCharts({
         </p>
         <div className="relative mt-4 min-h-56 min-w-0 flex-1 text-xs text-muted-foreground [--earlier:#64748b] [--previous:#0d9488] md:min-h-64 dark:[--earlier:#94a3b8] dark:[--previous:#2dd4bf]">
           {balanceTrend?.length ? (
-            <div className="absolute inset-0">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={balanceTrend} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+            <div
+              // A single SVG touch target keeps taps from snapping to a nearby grid line.
+              className="absolute inset-0 touch-pan-y touch-pinch-zoom [&_.recharts-surface>g]:pointer-events-none [&_:focus:not(:focus-visible)]:outline-none"
+              onPointerDown={(event) => setTouchActive(event.pointerType === "touch")}
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) setTouchActive(false);
+              }}
+            >
+              <ResponsiveContainer
+                width="100%"
+                height="100%"
+                onResize={(width) => setCompact(width < 440)}
+              >
+                <LineChart
+                  data={balanceTrend}
+                  margin={{ top: 8, right: 8, bottom: 0, left: 0 }}
+                  // A delayed synthetic mousemove can reopen the tooltip after the tap ends.
+                  throttledEvents={touchActive ? ["touchmove"] : undefined}
+                >
                   <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                   <XAxis
                     dataKey="day"
@@ -94,16 +113,40 @@ export default function OverviewCharts({
                     tickFormatter={balanceMoney}
                   />
                   <Tooltip
-                    formatter={balanceMoney}
-                    wrapperStyle={{ maxWidth: "100%" }}
-                    contentStyle={tooltipStyle}
-                    itemStyle={{ color: "hsl(var(--card-foreground))" }}
+                    active={touchActive || undefined}
+                    cursor={{
+                      stroke: "hsl(var(--primary))",
+                      strokeOpacity: 0.4,
+                      strokeDasharray: "4 4",
+                    }}
+                    isAnimationActive={false}
+                    offset={14}
+                    position={compact ? { x: 0, y: 0 } : undefined}
+                    wrapperStyle={
+                      compact
+                        ? { width: "100%", top: "auto", bottom: "100%" }
+                        : { maxWidth: "100%" }
+                    }
+                    content={({ active, activeIndex }) => {
+                      if (!active || activeIndex == null) return null;
+                      const dayIndex = Number(activeIndex);
+                      const point = balanceTrend[dayIndex];
+                      return point ? (
+                        <BalanceTooltip
+                          point={point}
+                          dayIndex={dayIndex}
+                          period={period}
+                          currency={balanceCurrency ?? primaryCurrency}
+                          compact={compact}
+                        />
+                      ) : null;
+                    }}
                   />
                   <Legend
                     wrapperStyle={{ paddingTop: 10 }}
                     formatter={(name) => <span className="text-muted-foreground">{name}</span>}
                   />
-                  {periods.map(({ key, name, color }) => (
+                  {balancePeriods.map(({ key, name, color }) => (
                     <Line
                       key={key}
                       type="monotone"

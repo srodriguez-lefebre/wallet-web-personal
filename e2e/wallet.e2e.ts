@@ -104,11 +104,27 @@ test("Overview shows four metrics and both charts before the activity lists", as
   await expect.poll(rows).toBe(1);
   // Exercise the chart tooltip before resizing. Its old position must not widen the page.
   await balance.locator(".recharts-wrapper").hover({ position: { x: 400, y: 90 } });
-  await expect(balance.locator(".recharts-tooltip-wrapper")).toBeVisible();
+  const tooltip = balance.getByRole("status");
+  await expect(tooltip).toContainText("UYU");
+  await expect(tooltip.locator("strong")).toHaveCount(3);
+  await expect(tooltip).not.toContainText("Day ");
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(rows).toBe(2);
   await fits(page);
   await expect(lines.first()).toBeInViewport();
+  await balance.locator(".recharts-wrapper").hover({ position: { x: 160, y: 90 } });
+  await expect(tooltip.locator("strong")).toHaveCount(3);
+  await expect
+    .poll(() =>
+      tooltip.evaluate((node) => {
+        const plot = node.closest(".recharts-wrapper");
+        return (
+          !!plot && node.getBoundingClientRect().bottom <= plot.getBoundingClientRect().top + 1
+        );
+      }),
+    )
+    .toBe(true);
+  await fits(page);
 
   await page.getByRole("button", { name: "Hide balances" }).click();
   await expect(summary.locator("strong")).toHaveText(["••••", "••••", "••••", "••••"]);
@@ -125,6 +141,29 @@ test("Overview shows four metrics and both charts before the activity lists", as
   await expect(period).toHaveValue(selected);
   await expect(lines).toHaveCount(3);
   await expect(pie).toBeVisible();
+});
+
+test.describe("Touch balance chart", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test("successive taps keep the selected day visible until focus leaves the chart", async ({
+    wallet: page,
+  }) => {
+    const balance = page.getByRole("region", { name: "Primary account balance" });
+    const chart = balance.locator(".recharts-wrapper");
+    const tooltip = balance.getByRole("status");
+    let lastDay = "";
+    for (const x of [160, 240, 115]) {
+      await chart.tap({ position: { x, y: 90 } });
+      // Touch browsers may send a synthetic mouseleave immediately after a tap.
+      await page.mouse.move(1, 1);
+      await expect(tooltip.locator("strong")).toHaveCount(3);
+      await expect(tooltip).not.toHaveText(lastDay);
+      lastDay = (await tooltip.textContent()) ?? "";
+    }
+    await page.getByRole("heading", { name: "Overview", exact: true }).tap();
+    await expect(tooltip).toBeHidden();
+  });
 });
 
 test("a statement drill-down returns to the originating period", async ({ wallet: page }) => {

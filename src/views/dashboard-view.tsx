@@ -52,24 +52,13 @@ export function DashboardView() {
     recent = useRecords(),
     agenda = useCardAgenda();
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const totals = useOverviewSummary({
-    ...selectedDateRange,
-    timeZone,
-    selectedMonth,
-    periodMode: selectedPeriodMode,
-    spendingBasis: "statement",
-  });
+  const period = { ...selectedDateRange, timeZone, selectedMonth, periodMode: selectedPeriodMode };
+  const totals = useOverviewSummary({ ...period, spendingBasis: "statement" });
   const visible = accounts.balances.filter((b) => b.account.isVisible);
   const primary =
     visible.find((b) => b.account.id === dataset.settings.primaryAccountId) ?? visible[0];
   const trend = useAccountBalanceTrend(
-    {
-      ...selectedDateRange,
-      timeZone,
-      selectedMonth,
-      periodMode: selectedPeriodMode,
-      accountId: primary?.account.id ?? "",
-    },
+    { ...period, accountId: primary?.account.id ?? "" },
     !!primary,
   );
   if (!totals.data || accounts.metrics.data === undefined)
@@ -136,6 +125,7 @@ export function DashboardView() {
               <OverviewCharts
                 primaryCurrency={summary.primaryCurrency}
                 balanceCurrency={primary?.account.currency}
+                period={period}
                 balanceTrend={trend.data}
                 trendError={trend.isError}
                 categories={categoryBreakdown(summary, "expense")}
