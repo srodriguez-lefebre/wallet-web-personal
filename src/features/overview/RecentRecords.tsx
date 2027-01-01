@@ -7,6 +7,8 @@ import type { WalletRecord } from "@shared/types";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { CategoryIcon } from "@/components/wallet/category-icon";
+import { recordAmountClass } from "@/lib/record-presentation";
+import { cn } from "@/lib/utils";
 import { useWallet } from "@/providers/wallet-provider";
 
 export function RecentRecords({ records }: { records: WalletRecord[] }) {
@@ -52,16 +54,7 @@ export function RecentRecords({ records }: { records: WalletRecord[] }) {
                 </p>
               </div>
               <div className="text-right">
-                <p
-                  className={
-                    "font-semibold tabular-nums " +
-                    (r.paymentStatus === "cancelled"
-                      ? "line-through"
-                      : r.type === "income"
-                        ? "text-emerald-800 dark:text-emerald-300"
-                        : "")
-                  }
-                >
+                <p className={cn("font-semibold tabular-nums", recordAmountClass(r))}>
                   {r.type === "income" ? "+" : r.type === "expense" ? "−" : ""}
                   {formatMoney(r.amount, r.currency)}
                 </p>

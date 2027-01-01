@@ -17,6 +17,7 @@ import { ReviewRecordActions } from "@/components/wallet/review-record-actions";
 import { InstallmentButton } from "@/features/cards/Installments";
 import { cn } from "@/lib/utils";
 import { readableForeground } from "@/lib/palette";
+import { recordAmountClass } from "@/lib/record-presentation";
 
 const paymentMethodClasses: Record<PaymentType, string> = {
   cash: "bg-muted text-muted-foreground",
@@ -178,8 +179,7 @@ export function RecordRow({
             <p
               className={cn(
                 "text-sm font-semibold tabular-nums sm:text-base",
-                record.type === "income" && "text-emerald-800 dark:text-emerald-300",
-                record.paymentStatus === "cancelled" && "line-through",
+                recordAmountClass(record),
               )}
             >
               {record.type === "expense" ? "-" : record.type === "income" ? "+" : ""}
